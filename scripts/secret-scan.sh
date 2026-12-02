@@ -34,8 +34,8 @@ if printf '%s' "$out" | grep -q 'scanned ~0 bytes'; then
 fi
 
 if git -C "$repo" rev-parse --verify -q HEAD >/dev/null; then
-  echo "== gitleaks: full Git history"
-  docker run --rm -v "$(host_path "$repo"):/repo:ro" "$GITLEAKS_IMAGE" git /repo --no-banner --redact
+  echo "== gitleaks: full Git history (all refs)"
+  docker run --rm -v "$(host_path "$repo"):/repo:ro" "$GITLEAKS_IMAGE" git /repo --no-banner --redact --log-opts="--all --full-history"
 else
   echo "== gitleaks: no commits yet, history scan skipped"
 fi

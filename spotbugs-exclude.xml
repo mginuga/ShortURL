@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs suppressions. Each entry is narrow and justified; record new ones in the AI log.
+
+  EI_EXPOSE_REP2 on constructor injection of Spring singleton beans (MVP 2, AI-023):
+  the service stores the injected LinkRepository bean. Sharing that singleton is the purpose of
+  dependency injection; no caller-owned mutable state is captured or exposed.
+-->
+<FindBugsFilter>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Or>
+      <Class name="dev.shortener.service.LinkService"/>
+      <Class name="dev.shortener.service.RedirectService"/>
+    </Or>
+    <Field type="dev.shortener.persistence.LinkRepository"/>
+  </Match>
+</FindBugsFilter>

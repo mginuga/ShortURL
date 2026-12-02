@@ -76,6 +76,29 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <!--
+        Load Mockito as a Java agent instead of letting it self-attach at runtime, which JDK 25
+        warns about and future JDKs will disallow (deferred from MVP 1). Both plugins are
+        Boot-managed; `properties` exposes the mockito-core jar path as a property.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>properties</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+        </configuration>
+      </plugin>
       <!-- NFR-13 quality gates (D-14). Formatter version pinned explicitly for JDK 25. -->
       <plugin>
         <groupId>com.diffplug.spotless</groupId>
@@ -103,6 +126,7 @@
         <configuration>
           <effort>Max</effort>
           <threshold>Medium</threshold>
+          <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
         </configuration>
         <executions>
           <execution>
