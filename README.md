@@ -2,7 +2,7 @@
 
 A runnable URL shortener prototype: create short links, redirect, count redirects (total and per UTC day) and expire links. It is built as an engineer-led, AI-assisted engineering exercise across greenfield, brownfield and ambiguous-requirement scenarios.
 
-> **Status:** Greenfield accepted and tagged `v0.1-greenfield`. **Scenario B (brownfield): optional link expiry with Flyway V2**, implemented on `feature/brownfield` and awaiting review. See [docs/project-status.md](docs/project-status.md).
+> **Status:** Greenfield (`v0.1-greenfield`) and brownfield expiry (`v0.2-brownfield`) accepted. **Scenario C (abuse controls)** implemented on `feature/abuse-controls` and awaiting review. See [docs/project-status.md](docs/project-status.md).
 
 ## Prerequisites
 - JDK 25
@@ -103,6 +103,7 @@ Java 25, Spring Boot 4.1.3, Spring JDBC, PostgreSQL 18, Flyway, springdoc-openap
 ## Documentation
 | Document | Purpose |
 |---|---|
+| [docs/evaluator-quick-start.md](docs/evaluator-quick-start.md) | 10–15 minute evaluator walkthrough: start, health, Swagger, the three scenarios, tests, shutdown |
 | [docs/project-status.md](docs/project-status.md) | Where the project is now: phase, branch, next actions |
 | [docs/requirements.md](docs/requirements.md) | Approved requirements and decisions (source of truth) |
 | [docs/architecture.md](docs/architecture.md) | Architecture, API, schema, ADRs |

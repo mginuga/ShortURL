@@ -568,3 +568,17 @@ Notes:
 | Time (machine clock) | <ul><li>Brief started at 11:10:39.</li><li>Implementation through the targeted green run at 11:16:43 (about 6 min).</li><li>Mutation 11:16:48–11:17:22.</li><li>Regression and rework (SpotBugs) 11:17:33–11:20:34.</li><li>Documentation, overlapping with the regression, through the commit.</li></ul> Total: see the commit time. Human intervention and independent review time are not recorded. |
 | Git commit | `feat: add bounded creation rate limiting and destination abuse controls` on `feature/abuse-controls` |
 | Next action | ChatGPT AI-DLC review (AV-01 to AV-06); human acceptance; merge and `v0.3-abuse-controls` decisions |
+
+### AI-033 — Evaluator quick start (runtime-verified)
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02, about 11:26–11:31 CST (machine clock), then the docs commit |
+| Phase / task | Submission preparation: an evaluator guide covering 8 steps |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | Write an evaluator quick start covering prerequisites, clone, configure and start, health, Swagger UI, the three scenario demos, automated validation and safe shutdown, using exact verified commands. The human approved committing it to `feature/abuse-controls`. |
+| AI contribution | `docs/evaluator-quick-start.md` and a README link. The README status line was also updated, because it was stale (it still described Scenario B as awaiting review). |
+| Validation evidence | <ul><li>Commands run against `18b6085` on the local Compose stack: `up --build --wait` took 39 s (warm cache) and both containers were healthy; health `UP`; Swagger UI 200.</li><li>A: 201, 302 and 302, details and analytics with total 2.</li><li>B: a 10 s expiry gave 302 then 410, and the status became `EXPIRED`; a past expiry gave 400.</li><li>C: IP literal, integer IP and `localhost` gave 400; the burst gave 201×3 then 429 with `Retry-After: 40`; a spoofed `X-Forwarded-For` still gave 429; redirects stayed 302.</li><li>Stop and restart kept `totalRedirects` (3); the existing `pgdata` volume was kept.</li><li>The Step 7 figures come from AI-032's `verify` run and were not re-run.</li></ul> |
+| Limitations and open items | <ul><li>The repository is private, so evaluators cannot clone it without access.</li><li>`v1.0-submission` does not exist yet.</li><li>Step 7 requires JDK 25, which conflicts with "no local Java".</li><li>The first-build time on a clean machine was not measured.</li><li>`down` without `-v` was not exercised.</li><li>Self-reference cannot be demonstrated with the default base URL.</li></ul> |
+| Human disposition | Commit approved; content acceptance Pending |
+| Human decision rationale | Pending |
+| Git commit | `docs: add runtime-verified evaluator quick start` on `feature/abuse-controls` |
