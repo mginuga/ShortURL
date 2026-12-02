@@ -1,6 +1,7 @@
 package dev.shortener;
 
 import dev.shortener.persistence.LinkRepository;
+import dev.shortener.service.CreationRateLimiter;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -27,12 +28,20 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "app.base-url=" + IntegrationTest.BASE_URL)
+    properties = {
+      "app.base-url=" + IntegrationTest.BASE_URL,
+      // Functional tests share one client address (127.0.0.1), so they run with a generous creation
+      // limit. The limiter is still active and is reset before each test. The production default
+      // (10 per 60 s) is verified in RateLimitIntegrationTests, which has its own context.
+      "app.abuse.create-limit=" + IntegrationTest.FUNCTIONAL_TEST_CREATE_LIMIT
+    })
 @Import({TestcontainersConfiguration.class, IntegrationTestBeans.class})
 abstract class IntegrationTest {
 
   /** Deliberately different from any request host, to prove shortUrl comes from config. */
   static final String BASE_URL = "https://short.example";
+
+  static final int FUNCTIONAL_TEST_CREATE_LIMIT = 100_000;
 
   /** Never follows redirects (default policy is NEVER), so 302 responses can be inspected. */
   static final HttpClient HTTP =
@@ -49,6 +58,7 @@ abstract class IntegrationTest {
 
   @Autowired ScriptedShortCodeGenerator codes;
   @Autowired MutableClock clock;
+  @Autowired CreationRateLimiter rateLimiter;
   @Autowired JdbcClient jdbc;
   @Autowired Environment environment;
 
@@ -56,6 +66,7 @@ abstract class IntegrationTest {
   void resetSharedState() {
     codes.clear();
     clock.set(IntegrationTestBeans.NOW);
+    rateLimiter.clear();
     jdbc.sql("DELETE FROM link_daily_stat").update();
     jdbc.sql("DELETE FROM short_link").update();
   }

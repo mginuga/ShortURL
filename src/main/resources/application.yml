@@ -48,6 +48,11 @@ springdoc:
 
 app:
   base-url: ${APP_BASE_URL:http://localhost:8080}
+  # Scenario C abuse controls (NFR-14, Q3, Q7, Q11). Per instance, in memory; validated at startup.
+  abuse:
+    create-limit: 10        # creation attempts per client address per window
+    create-window: 60s      # fixed window, whole seconds
+    max-tracked-keys: 10000 # bound on client keys held in memory
 
 logging:
   level:

@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.shortener.AppProperties;
 import dev.shortener.validation.InvalidUrlException.Reason;
+import java.net.URI;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,7 +17,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** FR-05: AC-05.1 (rejections), AC-05.2 (acceptances), AC-05.3 (length), AC-05.4 (no I/O). */
 class UrlValidatorTests {
 
-  private final UrlValidator validator = new UrlValidator();
+  private final UrlValidator validator =
+      new UrlValidator(new AppProperties(URI.create("https://short.example")));
 
   static Stream<Arguments> rejected() {
     return Stream.of(
@@ -107,8 +110,6 @@ class UrlValidatorTests {
         "https://sub.domain.example.co.uk/path",
         "https://xn--bcher-kva.example/", // punycode for bücher.example
         "https://XN--BCHER-KVA.example/",
-        "https://192.0.2.10/path",
-        "https://[2001:db8::1]:8080/path",
         "https://example.com/café/日本?q=ü#ß", // valid non-ASCII path, query and fragment
         "https://does-not-exist.invalid/" // syntactic only: no DNS lookup (AC-05.4)
       })
@@ -158,5 +159,84 @@ class UrlValidatorTests {
     if (url != null && url.length() > 3) {
       assertThat(message).doesNotContain(url.strip());
     }
+  }
+
+  // --- Scenario C destination rules (Q4, Q5). The two IP-literal hosts formerly in
+  // acceptsValidHttpUrls ("https://192.0.2.10/path", "https://[2001:db8::1]:8080/path") are
+  // now rejected by the approved Q4 decision and are listed below.
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://192.0.2.10/path",
+        "https://[2001:db8::1]:8080/path",
+        "http://127.0.0.1/",
+        "http://10.0.0.1/",
+        "http://8.8.8.8/", // public addresses too
+        "http://169.254.169.254/latest",
+        "http://0.0.0.0/",
+        "http://127.1/", // shortened
+        "http://127.0.1/",
+        "http://2130706433/", // integer
+        "http://0x7f000001/", // hexadecimal integer
+        "http://0x7f.0.0.1/", // hexadecimal octet
+        "http://0X7F.1/",
+        "http://0177.0.0.1/", // octal
+        "http://017700000001/",
+        "http://127.0.0.1:8080/",
+        "http://[::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://[fe80::1]/",
+        "http://[0:0:0:0:0:0:0:1]:443/"
+      })
+  void rejectsIpLiteralHostsInEveryForm(String url) {
+    assertThatThrownBy(() -> validator.validate(url))
+        .isInstanceOfSatisfying(
+            InvalidUrlException.class, e -> assertThat(e.reason()).isEqualTo(Reason.IP_LITERAL));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://localhost/",
+        "http://LOCALHOST:8080/admin",
+        "https://a.localhost/",
+        "https://deep.sub.LocalHost/x"
+      })
+  void rejectsLocalhostAndItsSubdomains(String url) {
+    assertThatThrownBy(() -> validator.validate(url))
+        .isInstanceOfSatisfying(
+            InvalidUrlException.class, e -> assertThat(e.reason()).isEqualTo(Reason.LOCALHOST));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://short.example/r/Abc1234",
+        "http://SHORT.EXAMPLE/",
+        "https://Short.Example:8443/x"
+      })
+  void rejectsTheShortenerHostInAnyCaseAndPort(String url) {
+    assertThatThrownBy(() -> validator.validate(url))
+        .isInstanceOfSatisfying(
+            InvalidUrlException.class,
+            e -> assertThat(e.reason()).isEqualTo(Reason.SELF_REFERENCE));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://example.com/",
+        "https://sub.short.example/", // only the exact shortener host is self-reference
+        "https://short.example.com/",
+        "https://localhost.example/",
+        "https://mylocalhost/",
+        "https://1password.com/", // digits allowed when the last label is not numeric
+        "https://123.example/",
+        "https://example.co1/",
+        "https://0xdead.example/"
+      })
+  void ordinaryHostnamesAreStillAccepted(String url) {
+    assertThatCode(() -> validator.validate(url)).doesNotThrowAnyException();
   }
 }

@@ -195,3 +195,46 @@ No NFR needs significant architectural change (AI-016). Compliance is still to b
 4. moving the app container to Phase 4, which needs human approval.
 
 **Never cut:** the concurrency tests, the HEAD test, the 503 mapping, the sentinel test, and secret scanning before the first push.
+
+## 10. Scenario C — abuse controls (as built; AI-032)
+**Rate limiting.** Admission control applies to `POST /api/v1/urls` only (requirements §15).
+
+**Request path:**
+1. `WebConfig` registers `api.CreationRateLimitInterceptor` on the MVC path pattern `/api/v1/urls`, and it acts on POST.
+2. The interceptor runs after handler mapping and before the request body is read. So:
+   - every attempt that reaches the create handler is counted, including invalid ones;
+   - a refused attempt never reaches validation or the database;
+   - 405 and 415 responses, rejected by MVC before a handler is chosen, never reach creation and are not counted.
+
+**Client key.** It is taken only from `getRemoteAddr()`, because `forward-headers-strategy=none` (D-24).
+- Parsed with `InetAddress.ofLiteral`, so there is no DNS lookup.
+- IPv4 and IPv4-mapped addresses → dotted IPv4; IPv6 → /64 prefix.
+- Parse failures fail closed (500, no creation).
+
+**Limiter** (`service.CreationRateLimiter`): an in-memory fixed window per key.
+- The window starts at the key's first admitted attempt.
+- One lock guards a `HashMap`, which makes the 10,000-key bound strict under concurrency.
+- At capacity, expired windows are removed. The scan is skipped until the earliest window can have expired.
+- If the map is still full, the new key is refused (429, `Retry-After` = time until the earliest window ends, at least 1 s). Tracked keys keep their own windows.
+- Time comes from the injected `Clock`.
+- The `shortener.ratelimit.rejections{reason=quota|capacity}` counter is internal only; Actuator still exposes only health.
+- No per-request log line, so an attack cannot flood the logs. Keys are never logged or persisted.
+
+**Configuration:** `AbuseProperties` binds `app.abuse.create-limit` (10), `create-window` (60 s, whole seconds) and `max-tracked-keys` (10,000), validated at startup.
+
+**Destination rules** (`validation.UrlValidator`, creation only). These are rejected:
+- hosts in brackets (IPv6);
+- hosts whose last label is numeric (`[0-9]+` or `0x[0-9a-f]*`). This is the WHATWG rule that makes browsers treat the host as IPv4, and it covers dotted, shortened, integer, hexadecimal and octal forms without parsing them;
+- `localhost` and `*.localhost`;
+- the exact `app.base-url` host (case-insensitive, any port).
+
+There is no DNS lookup, and stored links are never revalidated.
+
+**Production evolution (not implemented):**
+- a shared limiter store (for example Redis) or an API gateway for multi-instance deployments;
+- trusted-proxy configuration with a vetted forwarded-header policy;
+- a sliding window or token bucket;
+- request-body size limits at the proxy and the server;
+- URL reputation (for example Safe Browsing) and DNS-based private-address checks done asynchronously;
+- authenticated creation, and owner-only analytics;
+- abuse reporting and link takedown.

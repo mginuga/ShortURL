@@ -77,6 +77,13 @@ curl -i http://localhost:8080/r/Zz9Zz9Z   # 404 (unknown); /r/bad is malformed -
 - **Independent links:** each create returns a new link, even for a repeated destination.
 - **Expiry (FR-08):** `expiresAt` is optional. It must be an absolute ISO-8601 date-time **with an offset** (`Z` or `±hh:mm`) and later than the creation time; otherwise 400. There is no TTL input and no maximum horizon. It is normalized to UTC and truncated to microseconds. A link is expired when the current time is **at or after** `expiresAt`: GET and HEAD then return **410** and are not counted. Details and analytics stay available with `status: EXPIRED` and the full history. Links created before the V2 migration never expire.
 
+## Abuse controls (Scenario C)
+- `POST /api/v1/urls` is rate-limited per client address: 10 attempts per 60 s by default, including invalid attempts. Beyond that it returns `429` problem+json with `Retry-After`. Redirects, details, analytics, health and docs are not limited.
+- The client address is the TCP peer only; `X-Forwarded-For` and `Forwarded` are ignored. IPv6 is grouped by /64. At most 10,000 addresses are tracked in memory, per instance; limits reset on restart.
+- New destinations are rejected (400) if the host is an IP literal (any IPv4 or IPv6 form, including `2130706433` or `0x7f.1`), `localhost` or `*.localhost`, or the shortener's own host. Existing links are not revalidated. No DNS lookups are made.
+- Settings: `app.abuse.create-limit`, `app.abuse.create-window`, `app.abuse.max-tracked-keys` (validated at startup).
+- Residual risks and the production path: `docs/requirements.md` §15 and `docs/architecture.md` §10.
+
 ## Test
 ```bash
 ./mvnw verify          # unit + Testcontainers integration tests, Spotless check, SpotBugs
@@ -105,7 +112,7 @@ Java 25, Spring Boot 4.1.3, Spring JDBC, PostgreSQL 18, Flyway, springdoc-openap
 
 ## Limitations
 - A local prototype with no authentication, so not for deployment as a public service.
-- Open redirect by design, and no phishing or abuse controls yet (Scenario C).
+- Open redirect by design. Abuse controls are limited to creation rate limiting and destination host rules (see "Abuse controls"); there is no phishing or reputation check.
 - Counts include bots and are not unique visitors. Analytics are written synchronously; a failed write loses that count (visible only through the internal metric).
 - Single database and single instance. A very hot link serializes its writes on one row.
 - Swagger UI and `/v3/api-docs` are public on the app port.

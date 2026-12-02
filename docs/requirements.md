@@ -341,3 +341,52 @@ See `docs/architecture.md` §4.
 - Coverage of at least 80%.
 
 None of these has been run yet.
+
+## 15. Scenario C — approved abuse-control scope (NFR-14; AI-032)
+The original requirement was ambiguous: "Make the URL shortener safe from abuse."
+
+The human approved the following interpretation after Claude Code's discovery assessment and ChatGPT's independent review. It resolves **D-32**, **Q-13** and **Q-15**, and makes **429** part of FR-10.
+
+| ID | Decision |
+|---|---|
+| Q1 | 429 `application/problem+json` with a positive integer `Retry-After` |
+| Q2 | Rate-limit **only** `POST /api/v1/urls`. Redirect, details, analytics, health and docs are not limited. |
+| Q3 | 10 creation attempts per 60 s per remote address (configurable) |
+| Q4 | Reject **all** IP-literal destinations, including non-canonical numeric IPv4 forms |
+| Q5 | Reject destinations on the configured shortener host |
+| Q6 | At capacity, remove expired entries; if still full, refuse new keys with 429; tracked keys keep their windows |
+| Q7 | At most 10,000 tracked keys (configurable); no memory-footprint claim |
+| Q8 | Group IPv6 by /64 |
+| Q9 | No host denylist |
+| Q10 | Request-body size enforcement deferred (documented gap) |
+| Q11 | Configuration under `app.abuse.*`, validated at startup |
+
+**Acceptance criteria (approved scope):**
+- **AC-14.C1:** with a fixed clock, exactly N (default 10) creation attempts per address per window are admitted. Attempt N+1 → 429 problem+json with `Retry-After` ≥ 1 and no row created.
+- **AC-14.C2:** invalid attempts (bad URL, forbidden host, malformed JSON) consume the quota.
+- **AC-14.C3:** the window resets deterministically at its end (clock-driven).
+- **AC-14.C4:** limits are independent per client key. IPv4-mapped IPv6 equals IPv4, and IPv6 is grouped by /64.
+- **AC-14.C5:** concurrent attempts never admit more than N.
+- **AC-14.C6:** `X-Forwarded-For`, `Forwarded` and `X-Real-IP` do not affect the key.
+- **AC-14.C7:** tracked keys never exceed the maximum under concurrent distinct keys. Expired entries are removed and capacity recovers. New keys are refused while full.
+- **AC-14.C8:** no client address appears in logs, metric labels or 429 bodies. `shortener.ratelimit.rejections{reason}` increments.
+- **AC-14.C9:** redirect, details, analytics, health and docs are not rate-limited.
+- **AC-14.C10:** a limiter failure refuses the create (500) and stores nothing.
+- **AC-05.C1:** IPv4 (dotted, shortened, integer, hexadecimal, octal) and IPv6 literals, `localhost` and `*.localhost`, and the shortener host in any letter case or port are rejected with 400, with nothing stored. Ordinary public hostnames are still accepted. There are no DNS lookups.
+- **AC-05.C2:** existing stored links are not revalidated; their redirects are unchanged.
+
+**Rejected recommendations:**
+- rate-limiting access endpoints (Q2);
+- a host denylist (Q9);
+- an 8 KB body limit (Q10, deferred).
+
+**Residual risks:**
+- phishing or malware on public hostnames;
+- hostnames resolving to private addresses (no DNS);
+- distributed or botnet abuse and IPv6 rotation beyond /64;
+- shared NAT or proxy clients sharing one limit;
+- fixed-window edge bursts (up to 2N across a boundary);
+- limits reset on restart and are per instance;
+- public analytics (no authentication);
+- oversized request bodies (unverified);
+- unthrottled redirect, details and analytics traffic.

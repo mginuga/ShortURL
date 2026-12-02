@@ -1,5 +1,6 @@
 package dev.shortener.validation;
 
+import dev.shortener.AppProperties;
 import dev.shortener.validation.InvalidUrlException.Reason;
 import java.net.IDN;
 import java.net.URI;
@@ -16,6 +17,8 @@ import org.springframework.stereotype.Component;
  *   <li>Purely syntactic: never fetches the destination and never resolves DNS.
  *   <li>Length is Java {@link String#length()} (UTF-16 code units), never more lenient than
  *       PostgreSQL {@code VARCHAR(2048)}.
+ *   <li>Scenario C (NFR-14): rejects IP-literal hosts, {@code localhost} and the shortener's own
+ *       host. Applied to new links only; stored links are never revalidated.
  * </ul>
  */
 @Component
@@ -29,6 +32,20 @@ public class UrlValidator {
 
   private static final int MAX_HOST_LENGTH = 253;
   private static final int MAX_PORT = 65_535;
+
+  /**
+   * A last label that browsers (WHATWG URL) read as a number, which makes the whole host an IPv4
+   * address: decimal ("1", "2130706433"), hexadecimal ("0x7f", "0x") or octal ("0177"). Covers
+   * dotted, shortened ("127.1"), integer and mixed forms without parsing them (Q4).
+   */
+  private static final Pattern NUMERIC_LAST_LABEL = Pattern.compile("[0-9]+|0[xX][0-9A-Fa-f]*");
+
+  /** The configured shortener host, lower case: links back to it are rejected (Q5). */
+  private final String shortenerHost;
+
+  public UrlValidator(AppProperties properties) {
+    this.shortenerHost = properties.baseUrl().getHost().toLowerCase(Locale.ROOT);
+  }
 
   /** Throws {@link InvalidUrlException} with a safe reason if {@code raw} is not acceptable. */
   public void validate(String raw) {
@@ -64,6 +81,9 @@ public class UrlValidator {
       // Checked on the raw authority, so "user@host" is caught even when parsing would fail.
       throw new InvalidUrlException(Reason.USER_INFO);
     }
+    // Scenario C destination rules (Q4, Q5), checked before the general host syntax so that numeric
+    // forms java.net.URI cannot parse as a hostname are still reported as IP literals.
+    rejectForbiddenHost(hostCandidate(uri, authority));
     String host = uri.getHost();
     if (host == null || !isValidHost(host)) {
       // getHost() is null for non-ASCII (non-punycode) hosts and other unparseable authorities.
@@ -71,6 +91,41 @@ public class UrlValidator {
     }
     if (uri.getPort() == 0 || uri.getPort() > MAX_PORT) {
       throw new InvalidUrlException(Reason.INVALID_PORT);
+    }
+  }
+
+  /**
+   * The host as written: {@link URI#getHost()} when it parsed, otherwise the raw authority without
+   * its port. Only used for the destination rules; general host validation still applies after.
+   */
+  private static String hostCandidate(URI uri, String authority) {
+    if (uri.getHost() != null) {
+      return uri.getHost();
+    }
+    if (authority.startsWith("[")) {
+      return authority;
+    }
+    int colon = authority.lastIndexOf(':');
+    return colon < 0 ? authority : authority.substring(0, colon);
+  }
+
+  /**
+   * Q4: any IP literal (IPv6 in brackets, or a host whose last label is numeric). Q4: {@code
+   * localhost} and its subdomains. Q5: the configured shortener host, ignoring case and port. No
+   * DNS lookup is ever made (AC-05.4).
+   */
+  private void rejectForbiddenHost(String host) {
+    String lower = host.toLowerCase(Locale.ROOT);
+    int lastDot = lower.lastIndexOf('.');
+    String lastLabel = lower.substring(lastDot + 1);
+    if (lower.startsWith("[") || NUMERIC_LAST_LABEL.matcher(lastLabel).matches()) {
+      throw new InvalidUrlException(Reason.IP_LITERAL);
+    }
+    if (lower.equals("localhost") || lower.endsWith(".localhost")) {
+      throw new InvalidUrlException(Reason.LOCALHOST);
+    }
+    if (lower.equals(shortenerHost)) {
+      throw new InvalidUrlException(Reason.SELF_REFERENCE);
     }
   }
 
@@ -88,9 +143,6 @@ public class UrlValidator {
   }
 
   private static boolean isValidHost(String host) {
-    if (host.startsWith("[")) {
-      return true; // IPv6 literal; java.net.URI has already validated its syntax.
-    }
     if (host.length() > MAX_HOST_LENGTH) {
       return false;
     }

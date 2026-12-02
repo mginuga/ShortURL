@@ -5,6 +5,8 @@
   EI_EXPOSE_REP2 on constructor injection of Spring singleton beans (MVP 2, AI-023):
   the service stores the injected LinkRepository bean. Sharing that singleton is the purpose of
   dependency injection; no caller-owned mutable state is captured or exposed.
+  Scenario C (AI-032): the same pattern for the interceptor that stores the injected
+  CreationRateLimiter singleton.
 -->
 <FindBugsFilter>
   <Match>
@@ -14,5 +16,10 @@
       <Class name="dev.shortener.service.RedirectService"/>
     </Or>
     <Field type="dev.shortener.persistence.LinkRepository"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="dev.shortener.api.CreationRateLimitInterceptor"/>
+    <Field type="dev.shortener.service.CreationRateLimiter"/>
   </Match>
 </FindBugsFilter>
