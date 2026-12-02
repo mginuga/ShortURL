@@ -5,42 +5,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariDataSource;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.OffsetDateTime;
 import java.util.List;
 import javax.sql.DataSource;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * MVP 1 walking skeleton: context, real PostgreSQL, Flyway V1, schema constraints, timeouts and
  * health exposure (NFR-03, NFR-09, NFR-11, NFR-12; D-22, D-26, D-28, D-30).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration.class)
-class WalkingSkeletonIntegrationTests {
+class WalkingSkeletonIntegrationTests extends IntegrationTest {
 
-  private static final HttpClient HTTP = HttpClient.newHttpClient();
-
-  @Autowired JdbcClient jdbc;
   @Autowired DataSource dataSource;
-  @Autowired Environment environment;
 
-  @BeforeEach
-  void cleanTables() {
-    jdbc.sql("DELETE FROM link_daily_stat").update();
-    jdbc.sql("DELETE FROM short_link").update();
-  }
+  // Tables are cleaned by IntegrationTest#resetSharedState before each test.
 
   // --- database, migration, configuration ---------------------------------------------------
 

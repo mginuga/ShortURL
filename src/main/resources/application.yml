@@ -21,6 +21,10 @@ spring:
 
 server:
   forward-headers-strategy: none        # never trust Host/forwarded headers (D-30)
+  # A valid 2,048-character URL of 3-byte UTF-8 characters percent-encodes to a ~18.4 KB
+  # Location header; Tomcat's 8 KB default turned that redirect into a 500 (MVP 2 finding).
+  tomcat:
+    max-http-response-header-size: 24KB  # Boot 4 name; the generic server.* key is ignored
 
 management:
   endpoints:
