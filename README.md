@@ -30,6 +30,7 @@ Java 25, Spring Boot 4.1.3, Spring JDBC, PostgreSQL 18, Flyway, Maven Wrapper, J
 ## Documentation
 | Document | Purpose |
 |---|---|
+| [docs/project-status.md](docs/project-status.md) | Where the project is now: phase, branch, next actions |
 | [docs/requirements.md](docs/requirements.md) | Approved requirements and decisions (source of truth) |
 | [docs/architecture.md](docs/architecture.md) | Architecture, API, schema, ADRs |
 | [docs/validation-and-summary.md](docs/validation-and-summary.md) | Actual validation evidence |

@@ -70,7 +70,7 @@ No version had to be changed. No JPA, Hibernate, Lombok or other unapproved depe
 ### Observations and deferred items
 - **Mockito/Byte Buddy dynamic-agent warning on JDK 25** ("Mockito is currently self-attaching… will no longer work in future releases"). It is not a failure today and was predicted in Phase 0. **Deferred** to MVP 2, when mocks are first used: configure Mockito as a `-javaagent` in Surefire.
 - The health response lists probe group names (`liveness`, `readiness`) but no details. Accepted as non-sensitive.
-- **Not yet validated** (planned, not run): the DB-outage 503 timing (MVP 3 script), concurrency, the analytics CTE, the k6 workload, JaCoCo coverage, gitleaks and Trivy, a clean-checkout run, CI.
+- **Not yet validated** (planned, not run): the DB-outage 503 timing (MVP 3 script), concurrency, the analytics CTE, the k6 workload, JaCoCo coverage, Trivy, a clean-checkout run, CI. (gitleaks: first run during repository integration, see AI-020 and AI-021.)
 - `statement_timeout`, `connectTimeout` and `socketTimeout` are **configured and observed**. They are **not** claimed to guarantee any end-to-end deadline.
 
 ## NFR traceability: MVP 1 status
@@ -88,5 +88,5 @@ No version had to be changed. No JPA, Hibernate, Lombok or other unapproved depe
 | NFR-10 Scalability | Stateless app | Documented later |
 | NFR-11 Portability | Wrapper + Compose + `.env.example` | Local run verified; clean checkout at final |
 | NFR-12 Safe change | Flyway V1 with validate-on-migrate; schema exercised by tests | Verified for V1 |
-| NFR-13 Quality | Build, tests, Spotless and SpotBugs pass on JDK 25 | Partial: gitleaks, Trivy, JaCoCo and CI pending |
+| NFR-13 Quality | Build, tests, Spotless and SpotBugs pass on JDK 25; gitleaks secret scan (`scripts/secret-scan.sh`) clean | Partial: Trivy, JaCoCo and CI pending |
 | NFR-14 Abuse | — | Scenario C |
