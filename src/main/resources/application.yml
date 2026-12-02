@@ -1,0 +1,43 @@
+# Local secrets come from the git-ignored .env file (same file Docker Compose reads).
+spring:
+  application:
+    name: url-shortener
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/${POSTGRES_DB:shortener}}
+    username: ${POSTGRES_USER:shortener}
+    password: ${POSTGRES_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000          # ms: connection acquisition timeout (D-26)
+      data-source-properties:
+        connectTimeout: 2               # s: pgJDBC TCP connect timeout (D-26)
+        socketTimeout: 5                # s: pgJDBC socket read backstop (D-26)
+        options: "-c statement_timeout=2000"   # ms: server-side statement timeout (D-28)
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+
+server:
+  forward-headers-strategy: none        # never trust Host/forwarded headers (D-30)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+
+logging:
+  level:
+    org.springframework.jdbc.core: INFO   # never DEBUG/TRACE: would log SQL parameters
+    org.postgresql: WARN

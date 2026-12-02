@@ -1,0 +1,337 @@
+# AI development log
+
+Traceable record of AI contributions and human decisions (execution plan v0.4, §8).
+
+**Conventions**
+- AI tools may draft entries. **Only the human engineering owner sets the disposition and rationale.** Until then they stay `Pending`.
+- Disposition values: `Accepted` | `Modified` | `Rejected` | `Pending`.
+- "Not recorded" means the information was not captured at the time and has not been reconstructed. Prompts, timestamps, results and commits are never invented.
+- Prompts are summarized and sanitized: no secrets, credentials, employer names or raw transcripts.
+- Context hand-offs between ChatGPT and Claude Code are made by the human and noted in the entry.
+
+**Entry template**
+
+```
+### AI-NNN — <short title>
+| Field | Value |
+|---|---|
+| Date / time | |
+| Phase / task | |
+| AI tool | |
+| Prompt (sanitized summary) | |
+| AI recommendation / contribution | |
+| Human disposition | Accepted / Modified / Rejected / Pending |
+| Human decision rationale | |
+| Artifacts created / modified | |
+| Validation evidence | |
+| Git commit | |
+| Next action | |
+```
+
+---
+
+### AI-001 — Assignment analysis and initial execution roadmap
+| Field | Value |
+|---|---|
+| Date / time | Not recorded |
+| Phase / task | Pre-Phase 0 planning: assignment analysis |
+| AI tool | ChatGPT |
+| Prompt (sanitized summary) | Not recorded. The human asked ChatGPT to analyze the assignment. |
+| AI recommendation / contribution | Analyzed the assignment and proposed the initial execution roadmap. |
+| Human disposition | Pending |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | Earlier plan versions (not in this repository) |
+| Validation evidence | Not applicable (planning activity) |
+| Git commit | Not available (no repository yet) |
+| Next action | Superseded by later planning iterations (AI-002 to AI-005). |
+
+### AI-002 — Requirements, architecture and AI operating model
+| Field | Value |
+|---|---|
+| Date / time | Not recorded |
+| Phase / task | Pre-Phase 0 planning: requirements and architecture |
+| AI tool | ChatGPT |
+| Prompt (sanitized summary) | Not recorded |
+| AI recommendation / contribution | Proposed market-informed requirements, an architecture and an AI-assisted operating model. These appear in plan v0.4 as reference products (§3), FR/NFR tables (§3–4), the modular-monolith architecture and stack (§5), and the operating model (§2). |
+| Human disposition | Pending |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | Earlier plan versions (not in this repository); content carried into `docs/URL_Shortener_Execution_Plan_v0.4.md` |
+| Validation evidence | Not applicable (planning activity). Plan v0.4 §1 states requirements and decisions are "proposed for final approval". |
+| Git commit | Not available |
+| Next action | Final approval of requirements and design decisions in Phase 1. |
+
+### AI-003 — Selection of two AI tools
+| Field | Value |
+|---|---|
+| Date / time | Not recorded |
+| Phase / task | Pre-Phase 0 planning: operating model |
+| AI tool | Not applicable (human decision) |
+| Prompt (sanitized summary) | Not applicable |
+| AI recommendation / contribution | Not applicable. This is a human decision. |
+| Human disposition | Decision by the human engineering owner: use ChatGPT and Claude Code as the two AI tools, to simplify coordination. |
+| Human decision rationale | Simplify coordination (as stated by the human owner). Further rationale: Pending. |
+| Artifacts created / modified | Reflected in plan v0.4 §2 (Claude Code is the only implementation agent; ChatGPT does review and planning). |
+| Validation evidence | Not applicable |
+| Git commit | Not available |
+| Next action | None |
+
+### AI-004 — Claude review of plan v0.3 resulting in v0.4
+| Field | Value |
+|---|---|
+| Date / time | Not recorded |
+| Phase / task | Pre-Phase 0 planning: plan review |
+| AI tool | Claude |
+| Prompt (sanitized summary) | Not recorded. Review of Execution Plan v0.3. |
+| AI recommendation / contribution | Contributed improvements that led to v0.4. According to the "Changes from v0.3" note in the plan, v0.4 changes were: environment check moved first; planning and documentation trimmed to fit the timebox; ambiguous scenario changed to abuse prevention; brownfield scenario requires a real fix found by inspection; key design decisions proposed up front; quick-setup quality-gate tools named; practical sign-off and AI-logging approach for a single engineer; FR-14 daily counts made mandatory. **Which of these came from Claude and which from other participants is not recorded.** |
+| Human disposition | Pending |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | `docs/URL_Shortener_Execution_Plan_v0.4.md` |
+| Validation evidence | Not applicable (planning activity) |
+| Git commit | Not available |
+| Next action | See AI-005. |
+
+### AI-005 — Adoption of v0.4 as the execution baseline
+| Field | Value |
+|---|---|
+| Date / time | Not recorded |
+| Phase / task | Pre-Phase 0 planning: baseline agreement |
+| AI tool | ChatGPT (with the human engineering owner) |
+| Prompt (sanitized summary) | Not recorded |
+| AI recommendation / contribution | Agreement with the human owner to adopt v0.4 as the execution baseline. |
+| Human disposition | Agreed to adopt v0.4 as the execution baseline (stated by the human owner). Plan v0.4 notes that its requirements, decisions and scenarios are still "proposed for final approval". |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | `docs/URL_Shortener_Execution_Plan_v0.4.md` (baseline; not modified by Claude Code) |
+| Validation evidence | Not applicable |
+| Git commit | Not available |
+| Next action | Phase 0 environment check (AI-006). |
+
+### AI-006 — Phase 0 environment verification
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02, started 04:09:50 CST (local machine clock); end not captured. *Correction: the first version of this entry gave the end as 04:15, which was not measured.* |
+| Phase / task | Phase 0: environment check, plus setup of this log |
+| AI tool | Claude Code 2.1.334 (model: Claude Opus 5.5) |
+| Prompt (sanitized summary) | The human gave the Phase 0 initialization brief: read plan v0.4; create this log with entries AI-001 to AI-006; run non-destructive checks of OS, shell, JDK/JAVA_HOME (target 21), Maven, Git, GitHub CLI/auth, Docker/engine/Compose, PostgreSQL/Testcontainers readiness, Claude Code, and project files; write `docs/environment-check.md`. Guardrails: no code, no scaffolding, no installs, no system or config changes, no `git init`, no secrets, do not modify the plan, stop after Phase 0. |
+| AI recommendation / contribution | Ran read-only checks and recorded the actual results. **Overall: NOT READY.** PASS: Windows 11 Home 10.0.26200, Git Bash 5.3.15 / PowerShell 5.1, Git 2.56.1 (GCM 2.9.1), Claude Code 2.1.334, IntelliJ-bundled Maven 3.9.16. WARNING: only JDK 25.0.5 installed (plan targets 21); no Maven on PATH; `gh` not installed and GitHub auth unverified; Git identity not set; `autocrlf=true`; IntelliJ SDK set to 25. **FAIL (blocking):** Docker, Docker Compose and WSL 2 not installed, so the engine, PostgreSQL and Testcontainers readiness checks fail. DEFERRED: `./mvnw` (no project yet), application Testcontainers tests. Recommendations: human installs WSL 2 and Docker Desktop; human chooses JDK 21 vs JDK 25 with `--release 21` (recommend installing JDK 21); optionally install `gh`; set Git identity; add `.gitattributes` in Phase 2. |
+| Human disposition | Pending |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | Created `docs/ai-development-log.md` and `docs/environment-check.md`. No other files were changed. |
+| Validation evidence | Command output recorded in `docs/environment-check.md` §1 (for example `java -version` → 25.0.5.0.3; `docker: command not found`; `wsl --status` → not installed; `claude --version` → 2.1.334). |
+| Git commit | Not available (repository not initialized, per guardrail) |
+| Next action | Human reviews the results and decides on the Docker/WSL installation and the JDK version. After remediation, Claude Code re-runs the Docker, Compose and PostgreSQL checks. Phase 1 starts only after explicit human approval. |
+
+### AI-007 — Independent review of the Phase 0 results
+| Field | Value |
+|---|---|
+| Date / time | Not recorded (between 04:09:50 and 04:32:25 CST on 2026-12-02) |
+| Phase / task | Phase 0: independent review |
+| AI tool | ChatGPT |
+| Prompt (sanitized summary) | Not recorded. The human passed Claude Code's Phase 0 summary (AI-006) to ChatGPT for review. |
+| AI recommendation / contribution | Not recorded in detail. The human reports that the review fed into the decisions recorded in AI-008. |
+| Human disposition | Pending |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | None in the repository |
+| Validation evidence | Not applicable |
+| Git commit | Not available |
+| Next action | Decisions recorded in AI-008. |
+
+### AI-008 — Human decisions and environment remediation
+| Field | Value |
+|---|---|
+| Date / time | Not recorded; at most about 22 min wall-clock (04:09:50 → 04:32:25 CST), including the AI-006 run and the AI-007 review |
+| Phase / task | Phase 0: remediation |
+| AI tool | Not applicable (human decisions and actions, informed by AI-006 and AI-007) |
+| Prompt (sanitized summary) | Not applicable |
+| AI recommendation / contribution | AI-006 had recommended installing JDK 21. **The human chose instead to keep JDK 25.** The WSL 2 + Docker Desktop recommendation was followed. |
+| Human disposition | **Modified**: AI-006's JDK recommendation was not followed; its Docker/WSL recommendation was accepted. Decisions: (1) keep Java 25 LTS instead of 21, as an approved deviation from plan v0.4; (2) keep Docker, PostgreSQL and Testcontainers as planned; (3) install WSL 2 without a separate Ubuntu distribution; (4) keep plan v0.4 as the baseline. |
+| Human decision rationale | Java 25: avoids unnecessary installation and configuration (stated by the human owner). Other rationale: Pending. |
+| Artifacts created / modified | None in the repository. System changes made by the human: WSL 2 and Docker Desktop installed. |
+| Validation evidence | As reported by the human: Docker CLI 29.10.1, Compose 5.8.1, Engine 29.10.1. **The first Docker daemon connectivity test failed** (cause and error text not recorded); a later test passed. `hello-world` was pulled and ran; Linux containers on the WSL 2 backend. Confirmed independently in AI-009. |
+| Git commit | Not available |
+| Next action | Independent revalidation by Claude Code (AI-009). |
+
+### AI-009 — Independent revalidation and Java 25 compatibility review
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 04:32:25 – 04:35:51 CST (machine clock): checks 04:32:25–04:34:11, then version research and documentation. The final log edits came a few minutes after 04:35:51 and were not separately timed. |
+| Phase / task | Phase 0: revalidation, compatibility review, readiness assessment |
+| AI tool | Claude Code 2.1.334 (model: Claude Opus 5.5) |
+| Prompt (sanitized summary) | The human recorded the decisions and remediation (AI-008) and asked Claude Code to: independently revalidate the environment, including running a PostgreSQL container; check Java 25 compatibility of Spring Boot, Maven, JUnit, Testcontainers, JaCoCo and static analysis; recommend stable versions; update both docs with before-and-after results; sanitize personal identifiers; give a readiness assessment. Constraints: no plan change, no code, no `git init`, no installs, stop before Phase 1. |
+| AI recommendation / contribution | **Revalidation (all PASS):** WSL 2 (`docker-desktop` only); Docker CLI and Engine 29.10.1 (API 1.57, min 1.40, Linux on WSL 2); Compose v5.8.1; `hello-world` ran; PostgreSQL 18.7 container accepted connections and ran SQL; data survived a container restart and a recreate on a named volume; container and volume cleaned up. **Finding:** the Docker CLI is installed per user and was not on this session's PATH, which predates the install; a restart fixes it. **Versions (from Maven Central):** recommend Spring Boot 4.1.3 (4.2.0 as an alternative), the Boot-managed Testcontainers 2.0.5, JUnit 6.0.3, Flyway 12.4.0 and pgjdbc 42.7.14; PostgreSQL 18; Maven 3.9.16 wrapper; JaCoCo 0.8.16; SpotBugs 4.10.5 **instead of Error Prone** (javac-internals coupling on JDK 25); Spotless 3.12.0 with google-java-format pinned and checked early (highest JDK 25 risk); springdoc 3.1.1. **Readiness: READY for Phase 1.** Deferred: `./mvnw`, a real Testcontainers test, Spotless/SpotBugs runs, GitHub access. Also corrected the unmeasured end time in AI-006 and environment-check §A. |
+| Human disposition | **Accepted** for the Phase 0 readiness assessment: the human owner approved Phase 0 and moved to Phase 1 (2026-12-02, before 04:45 CST). The proposed version baseline is carried into Phase 1 for approval (AI-010, D-12 to D-14). |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | Modified `docs/environment-check.md` (restructured: §A original kept, §B revalidation, §C before/after, §D compatibility and versions, §E readiness; paths sanitized). Modified `docs/ai-development-log.md` (AI-006 correction; AI-007 to AI-009 added). No other files changed. A throwaway container and volume were created and removed. The `postgres:18-alpine` image stays cached. |
+| Validation evidence | `docs/environment-check.md` §B.3. Key outputs: `Server=29.10.1 API=1.57`; `Docker Compose version v5.8.1`; `Hello from Docker!`; `PostgreSQL 18.7 on x86_64-pc-linux-musl…`; `persisted` read back after restart and recreate; cleanup filters returned 0. Version data comes from Maven Central metadata and the Boot 4.1.3/4.2.0 BOMs. Java 25 compatibility of the full stack has **not** been executed; that comes with the first build. |
+| Git commit | Not available (repository not initialized, per guardrail) |
+| Next action | Human approves Phase 0 exit and the proposed version baseline (or changes it) in Phase 1. Restart Claude Code so `docker` is on PATH. Set the Git identity before Phase 2. |
+
+### AI-010 — Phase 1 plan review and draft requirements
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 04:45:37 – about 04:47 CST (machine clock) |
+| Phase / task | Phase 1: requirements and decisions |
+| AI tool | Claude Code 2.1.334 (model: Claude Opus 5.5) |
+| Prompt (sanitized summary) | "I approved Phase 0 and moving onto Phase 1." Claude Code took on the Phase 1 task described in plan §12: review the plan for feasibility, flag contradictions and missing decisions, and propose refinements to requirements, acceptance criteria and design decisions, for human review. |
+| AI recommendation / contribution | Drafted `docs/requirements.md`: testable acceptance criteria for FR-01 to FR-11 and FR-14, each tagged with its scenario; NFR evidence; API contract; data model; decisions D-01 to D-24, with plan decisions kept as "Proposed (plan)" and 14 new ones; assumptions; 8 open questions with recommendations. Contradictions found and proposed resolutions: (1) Java 21 vs 25 → D-11; (2) analytics failure must not fail the redirect, yet the plan counts inside the redirect transaction → separate transactions (D-15); (3) "max 3 retries" is ambiguous and has no exhaustion outcome → 3 attempts then `503` (D-16); (4) which endpoints return `410` → only the redirect (D-17); (5) `HEAD` counting → not counted (D-20); (6) NFR-04 vs rate-limit keys → in memory only (D-24). Feasibility: Phase 0 overran by about 15+ min; Phase 3 is the tightest; Spotless on JDK 25 is the main tooling risk; recommend no optional features. |
+| Human disposition | Pending |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | Created `docs/requirements.md` (DRAFT). Modified `docs/ai-development-log.md` (AI-009 disposition, AI-010). |
+| Validation evidence | Not applicable (document review). The acceptance criteria are written to be checked by tests from Phase 3 onward. |
+| Git commit | Not available (repository not initialized) |
+| Next action | Human (and ChatGPT for independent review) answers Q-01 to Q-08 and approves or changes D-01 to D-24. Claude Code then marks the approved items and sets the document status to Approved. Phase 2 starts only after explicit approval. |
+
+### AI-011 — Requirements and MVP strategy work with ChatGPT (Phase 1.1 / 1.2 brief)
+| Field | Value |
+|---|---|
+| Date / time | Not recorded. It happened between about 04:47 and 04:55 CST on 2026-12-02 (the brief file is timestamped 04:55). |
+| Phase / task | Phase 1.1 functional scope and Phase 1.2 review preparation |
+| AI tool | ChatGPT (with the human owner) |
+| Prompt (sanitized summary) | Not recorded |
+| AI recommendation / contribution | As captured in `docs/Phase_1_Independent_Requirements_Review.md`: a proposed MVP strategy (FR-08 **and FR-14** moved to brownfield), requirement refinements (2,048-character limit, `503` for DB unavailable and collision exhaustion, k6 workload of 50 VUs / 100 links / 15 s + 60 s, 100 concurrent creations and redirects, ≥80% coverage), NFR P0/P1/P2 priorities, and EPR-01/02. The authorship split between the human and ChatGPT is not recorded. |
+| Human disposition | The human owner states that Phase 1.1 functional scope is **approved**. No separate approval record exists in the repository. Phase 1.2: Pending. *Update (AI-013): the human owner has explicitly confirmed **Phase 1.1 approved and closed**. The approved content is consolidated in `docs/requirements.md` §2–3.* |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | `docs/Phase_1_Independent_Requirements_Review.md` (provided by the human; not modified by Claude Code) |
+| Validation evidence | Not applicable |
+| Git commit | Not available |
+| Next action | Independent review (AI-012). |
+
+### AI-012 — Phase 1.2 independent review by three parallel subagents
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 04:57:14 – 05:01:25 CST (machine clock). Agents launched about 04:57:30; durations: Agent 1 71.5 s, Agent 3 93.5 s, Agent 2 98.2 s. Consolidation and documentation ended 05:01:25. |
+| Phase / task | Phase 1.2: independent requirements validation and MVP prioritization |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) with three `Plan`-type subagents (read-only tools; same underlying model) |
+| Prompt (sanitized summary) | The human asked Claude Code to execute `docs/Phase_1_Independent_Requirements_Review.md`: run three independent reviews in parallel (Product Owner, Solution Architect, Quality/Security), challenge the proposals, consolidate into 12 sections, update the log, and stop for approval. Each subagent received the same context files (brief, plan, environment check, AI log), was told not to read `docs/requirements.md`, and received its role lens from the brief. |
+| AI recommendation / contribution | **Agents ran for real; findings were not fabricated. All three independently disagreed with moving FR-14 to brownfield** (shared write path; sum(daily) ≠ total for links created before the migration). All agreed FR-08 belongs in brownfield. Other consensus: separate-bean analytics transaction with a failure counter; `503` for collision exhaustion and DB unavailable, with a Hikari timeout of about 2–3 s; no optional FRs; NFR-13 split so Spotless cannot block v0.1. New findings: `last_accessed_at` race (`GREATEST`); CR/LF validation; forwarded headers off; health-only actuator; `ON CONFLICT DO NOTHING` code allocation; `CHECK` constraints; k6 workload gaps; FR-15/16/18 unsafe without authentication. Disagreements: FR-16, NFR-07 (A2 wants P0), NFR-14 (A1 wants P0 for final), EPR-02, whether SpotBugs is P0. Revised total estimate ≈310–395 min; contingency effectively used up. 15 decisions listed (H-01 to H-15). **Independence limitation:** the agents read the AI log, whose entry AI-010 summarizes Claude Code's draft positions, so agreement on those points is not fully independent; and all agents are the same model. |
+| Human disposition | **Accepted, then modified** through ChatGPT's refinement (AI-013). The human owner explicitly approved the independent review and ChatGPT's later recommendations. H-01 to H-15 were decided as recorded in AI-013 (13 accepted, some with safeguards; H-02 rejected; H-08 modified). |
+| Human decision rationale | Stated approach: "Speed to value → Incremental enhancement → Risk mitigation → Validated quality." Rationale for individual decisions: not recorded beyond the decision text. |
+| Artifacts created / modified | Created `docs/requirements-independent-review.md`. Modified `docs/ai-development-log.md` (AI-011, AI-012). `docs/requirements.md` deliberately **not** updated pending approval. The plan and the brief are unchanged. |
+| Validation evidence | Not applicable (review). Agent execution is shown by the harness completion records (durations and tool-call counts as above). |
+| Git commit | Not available (repository not initialized) |
+| Next action | The human (and ChatGPT) decide H-01 to H-15. After approval, Claude Code updates `docs/requirements.md` to the approved state. Phase 2 does not start without explicit approval. |
+
+### AI-013 — ChatGPT review and refinement; human approval and closure of Phase 1.1 and 1.2
+| Field | Value |
+|---|---|
+| Date / time | Not recorded. It took place between 05:01:25 and 05:10:11 CST on 2026-12-02 (end of AI-012 → start of AI-014). |
+| Phase / task | Phase 1.2: approval and closure |
+| AI tool | ChatGPT (with the human engineering owner) |
+| Prompt (sanitized summary) | Not recorded. The human shared the consolidated independent review (AI-012) with ChatGPT for review and refinement. |
+| AI recommendation / contribution | ChatGPT reviewed and refined the consolidated recommendations. Its contributions, as stated in the human's closure brief: (1) **revised the NFR priority matrix** with separate MVP and final priorities (NFR-07 P0 foundation / P1 review; NFR-08 P0 critical tests / P1 coverage; NFR-09 P0 health and metric / P1 advanced logging; NFR-13 P0 build, tests and secrets / P0 final; NFR-14 P1 / P0); (2) **additional safeguards**: bounded analytics transaction or statement time that does not rely on the Hikari timeout alone, and no unnecessary outer transaction; rate limiter with bounded storage, cleanup and self-exhaustion protection; quality-gate exception handling that requires human acceptance; privacy-safe logging that excludes destination **hostnames**; (3) **incremental greenfield delivery** in three steps, MVP 1 skeleton 20 min, MVP 2 core 25 min, MVP 3 analytics and quality 25 min; (4) a **revised budget** (Phase 0 25, Phase 1 40, Phase 2 20, Phase 3 70, Phase 4 55, Phase 5 35, Phase 6 45, Phase 7 40, contingency 30 = 360 min); (5) FR priorities (P0: FR-01–05, 09, 10; P1: FR-06–08, 11, 14). The split between the human's and ChatGPT's authorship is not recorded beyond the brief's wording. |
+| Human disposition | **Accepted.** The human owner explicitly approved the independent review and ChatGPT's recommendations. **Phase 1.1 (functional requirements): approved and closed. Phase 1.2 (NFRs, independent validation, MVP prioritization): approved and closed.** H-01 to H-15 dispositions: H-01 Accepted (daily analytics in greenfield); H-02 **Rejected** (no automatic daily-analytics fallback); H-03 Accepted (expiry through a genuine V2 migration); H-04 Accepted with safeguards (separate transaction, total and daily atomic, monotonic last access, failure metric); H-05 Accepted (3 attempts; `503` for exhaustion or DB unavailable; bounded connection timeout; others `500`; no `Retry-After`); H-06 Accepted (`410` on redirect only; details and analytics stay accessible with a status; absolute ISO-8601 with offset; no TTL or maximum); H-07 Accepted (day-one controls); H-08 **Modified** (ChatGPT's revised NFR matrix); H-09 Accepted (≥80% on service, domain and validation, enforced in final validation); H-10 Accepted (k6 thresholds are targets, not gates or SLAs); H-11 Accepted (no optional features); H-12 Accepted with safeguards (15-min Spotless timebox; gaps need human acceptance); H-13 Accepted with safeguards (in-memory fixed window, remote-address key, literal-IP rules, self-reference protection, no DNS, bounded storage and cleanup); H-14 Accepted (genuine finding only; never plant defects); H-15 Accepted (`docs/requirements.md` is the source of truth). Also kept: all 12 mandatory FRs, 14 NFRs, 2 EPRs; Java 25; two AI tools; human ownership; Claude Code as the only implementation agent; all optional features excluded. |
+| Human decision rationale | Approach: "Speed to value → Incremental enhancement → Risk mitigation → Validated quality." The human wants to move fast and deliver high-value capabilities first. The independent agents' longer greenfield estimate (85–100 min) is **kept as a schedule risk**, not replaced. Other rationale: not recorded. |
+| Artifacts created / modified | None by ChatGPT in the repository. The decisions were applied to `docs/requirements.md` by Claude Code in AI-014. |
+| Validation evidence | Not applicable (decision) |
+| Git commit | Not available |
+| Next action | Claude Code consolidates `docs/requirements.md` (AI-014). Then the Phase 1.3–1.5 architecture and design review. |
+
+### AI-014 — Consolidation of approved requirements; Phase 1.2 documentation closure
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 05:10:11 – 05:12:28 CST (machine clock), so about 2 min 17 s elapsed for Claude Code. Focused human effort was not recorded. |
+| Phase / task | Phase 1.2 closure: documentation consolidation |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | The human gave the "Phase 1.2 — Human Approval, Requirements Consolidation and Closure" brief. It asked Claude Code to: record the approvals; consolidate the approved FR and NFR priorities, values, acceptance criteria, EPRs, H-01 to H-15, safeguards, delivery strategy, budget, traceability and limitations into `docs/requirements.md`; mark the FR/NFR sections approved and keep design items pending; keep D-01 to D-24 and Q-01 to Q-08 with their resolution status; identify contradictions; leave the review evidence and plan v0.4 untouched; no implementation. |
+| AI recommendation / contribution | Rewrote `docs/requirements.md` as the source of truth, with a per-section status table: §1–9 **Approved**; §10 mixed; §11–14 **Pending**. Mapped D-01 to D-24: 18 approved fully or at the requirement level, with mechanisms still pending for D-04, D-05, D-10, D-22 and D-24; D-12, D-13 and D-23 pending; D-19 partly approved. Added pending decisions D-25 to D-32, and questions Q-09 to Q-15 for the design review. Of Q-01 to Q-08: 6 resolved, 1 partly resolved, Q-01 open. **Contradictions found:** X-01 privacy logging (review said log the host; the approved safeguard says no hostnames; the stricter rule was applied and needs confirmation); X-02 bounded analytics time vs zero failures under 100-way row-lock contention; X-03/X-04 budget risk for Phases 1 and 2. EPR-02 note: only Claude Code machine-clock times are captured; focused effort and human/ChatGPT time are not. |
+| Human disposition | **Accepted** (consolidation accepted as part of the Phase 1 approval recorded in AI-017). |
+| Human decision rationale | Pending (human to provide) |
+| Artifacts created / modified | Rewrote `docs/requirements.md` (draft v0.1 replaced by the consolidated source of truth; the draft's history is in AI-010). Modified `docs/ai-development-log.md` (AI-011 update, AI-012 disposition, AI-013, AI-014). **Not modified:** `docs/requirements-independent-review.md` (pre-approval evidence), `docs/URL_Shortener_Execution_Plan_v0.4.md` (checksum unchanged), `docs/Phase_1_Independent_Requirements_Review.md`, `docs/environment-check.md`. |
+| Validation evidence | Plan v0.4 MD5 `5c483659b48341df58f11e7c8fae704b`, checked at the start of this task. Budget table sums to 360. MVP increments 20 + 25 + 25 = 70 = Phase 3 budget. |
+| Git commit | Not available (repository not initialized) |
+| Next action | The human confirms X-01 and passes `docs/requirements.md` §10–14 to ChatGPT for the consolidated Phase 1.3–1.5 design review. No implementation until the design is approved. |
+
+### AI-015 — ChatGPT architecture and design proposal (Phase 1.3–1.5)
+| Field | Value |
+|---|---|
+| Date / time | Not recorded. The proposal file and the review brief are both timestamped 05:23 CST on 2026-12-02. |
+| Phase / task | Phase 1.3–1.5: architecture and design proposal |
+| AI tool | ChatGPT (with the human owner) |
+| Prompt (sanitized summary) | Not recorded |
+| AI recommendation / contribution | `docs/Phase_1_Proposed_Architecture_and_Design.md`: AD-01 to AD-12. Key points: layered monolith; **Spring JDBC/`JdbcClient` instead of JPA** (a proposed deviation from v0.4); `ON CONFLICT DO NOTHING` code allocation; synchronous atomic analytics in a separate transaction with bounded execution; two-table V1, V2 adds expiry; API and schema proposal; Hikari pool 10 with 2 s acquisition, 2 s statement and 1 s lock timeouts; a 5 s DB-down target; a preliminary NFR fitness table; a six-ADR plan. Also `docs/Phase_1_Independent_Architecture_Review.md`, the review instructions. |
+| Human disposition | **Accepted with refinements**: the human approved the architecture after the independent review (AI-016) and ChatGPT refinement (AI-017). |
+| Human decision rationale | Pending |
+| Artifacts created / modified | The two `Phase_1_*Architecture*` files (provided by the human; not modified by Claude Code) |
+| Validation evidence | Not applicable |
+| Git commit | Not available |
+| Next action | Independent review (AI-016) |
+
+### AI-016 — Independent architecture review by three parallel subagents
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 05:24:30 – 05:29:11 CST (machine clock), **4 min 41 s elapsed**, within the 5–7 min target. Agents launched about 05:25. Durations: Solution Architect 117.6 s, Senior Engineer 118.4 s, Quality/Security 127.6 s. All finished by 05:27:22. Consolidation and logging took 05:27:22 – 05:29:11. |
+| Phase / task | Phase 1.3–1.5: independent architecture review |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) and three `Plan`-type subagents (read-only tools; same model) |
+| Prompt (sanitized summary) | The human asked for the brief to be carried out with three parallel read-only subagents. Goals: simplicity; fast incremental delivery; all 14 NFRs met without redesign; challenge complexity, and in particular ChatGPT's JDBC vs JPA choice, analytics consistency, transactions, concurrency, performance and security; produce an NFR traceability matrix; consolidate into `docs/architecture-independent-review.md`; do not modify the requirements; stop for review. Each agent received the same input files and a role lens (Architect, Senior Engineer, Quality/Security), with a length cap and an instruction to label estimates. |
+| AI recommendation / contribution | **Agents ran for real.** Tool calls: 4, 6 and 5, all read-only. **Consensus:** the architecture fits and no NFR needs a significant change; **JDBC/`JdbcClient` over JPA (3/3)**; analytics read with one statement (total equals the sum of daily counts); no separate `lock_timeout`; microsecond timestamp truncation; reject rather than trim; ON CONFLICT allocation; 503/500 mapping; an explicit HEAD-not-counted test (Spring sends HEAD to `@GetMapping`). **Disagreements:** analytics write as one CTE (Agents 2 and 3) or a two-statement `@Transactional` bean (Agent 1); server-side `statement_timeout` (Agent 3) or Spring `query-timeout` (Agents 1 and 2; Agent 2 unsure it applies to `JdbcClient`); whether to run a stopped-DB test automatically or in the smoke script; ASCII-only destinations (Agent 3, `Location` header safety) or deferring that (Agents 1 and 2). **New contradictions:** X-06 (`ddl-auto=validate` has no meaning under JDBC), X-07 (trim vs whitespace returns 400), X-08 (DB-down bound not numeric), X-09 (D-27 uses JPA terms). **Additional findings from Agent 3:** database and Jackson error text can leak destinations into logs; the request host must not be used to build `Location`; public-repository hygiene (`.env.example`, `${POSTGRES_PASSWORD}`, 127.0.0.1 binding, gitleaks over full history, CI `contents: read`). **Schedule:** Agent 2 estimates greenfield at 95–125 min against a 70 min target. Six ADRs proposed; 3 blockers before MVP1 (B-1 JDBC plus the ddl-auto replacement, B-2 timeouts, B-3 Boot 4.1.3 and PG 18) and decisions H-A to H-H. |
+| Limitations | Same model for all agents and the consolidator. Agents could read earlier recommendations in `requirements.md` and the review. **Agent 1 grep-searched the plan, the requirements review and the environment check rather than reading them in full.** Nothing was built or measured; all estimates are subjective. |
+| Human disposition | **Accepted with refinements**: findings were incorporated into the 12 approved architecture items (AI-017). The CTE (2/3 agents) was adopted with the two-statement fallback. The server-side `statement_timeout` (Agent 3 and the consolidator view) was adopted, as were an ASCII-safe `Location` (option b) and ASCII/punycode hosts (Agent 3), combined. |
+| Human decision rationale | Pending |
+| Artifacts created / modified | Created `docs/architecture-independent-review.md`. Updated `docs/ai-development-log.md` (AI-015, AI-016). **Not modified:** `docs/requirements.md` (MD5 `37417350ab2becbc4d34bc585f11d639`, unchanged since AI-014), plan v0.4 (MD5 `5c483659b48341df58f11e7c8fae704b`), the proposal and brief files, and the other docs. |
+| Validation evidence | Agent completion records from the harness (durations and tool-call counts above). No code or test results exist. |
+| Git commit | Not available (repository not initialized) |
+| Next action | ChatGPT synthesis and human approval of B-1 to B-3 and H-A to H-H. After approval, Claude Code records the approved design (in `docs/architecture.md` and the requirements status updates) and starts Phase 2 only on explicit instruction. |
+
+### AI-017 — Human approval of the architecture and design (Phase 1 closure)
+| Field | Value |
+|---|---|
+| Date / time | Not recorded. It happened between 05:29:11 and 05:36:50 CST on 2026-12-02 (AI-016 end → AI-018 start). |
+| Phase / task | Phase 1.3–1.5: approval |
+| AI tool | ChatGPT (synthesis of AI-016) with the human engineering owner |
+| Prompt (sanitized summary) | Not recorded |
+| AI recommendation / contribution | ChatGPT presented 12 final architecture approval items after the independent review, with refinements as stated in the human's Phase 1 closure brief: the daily upsert is driven by the updated parent row returned by the CTE; the timeout values are starting values, not guarantees, verified in MVP 1 and tuned using test evidence; DB-outage validation is a scripted real outage with recorded timing and health; the `Location` header is ASCII-safe while valid submitted URLs are preserved, with ASCII or punycode hostnames required; the length semantics are documented and tested. |
+| Human disposition | **Accepted.** The human explicitly approved all 12 final architecture items. **Phase 1 (FRs, NFRs, EPRs, architecture and design) is approved.** Approved decisions: <ul><li>single layered monolith; Java 25; Boot 4.1.3 (provisional); **Spring JDBC/`JdbcClient` instead of JPA (approved deviation from v0.4)**; PostgreSQL 18 with a pinned image; five packages</li><li>`ON CONFLICT DO NOTHING RETURNING id`, 3 attempts then `503`</li><li>**single atomic CTE for total and daily counts, with the two-statement transaction as the approved fallback**; no outer transaction; monotonic last access; µs-truncated UTC; single-statement analytics read; HEAD not counted; failure metric</li><li>Hikari pool 10, connection timeout 2 s, `connectTimeout` 2 s, `statement_timeout` 2 s, `socketTimeout` 5 s, no lock timeout (starting values); 5 s local outage target, measured</li><li>validation: reject whitespace (no trim); ASCII/punycode hosts; ASCII-safe `Location`; 2,048 limit with documented semantics</li><li>sanitized logs and errors; health-only Actuator; ProblemDetail; `503`/`500` mapping</li><li>`ddl-auto=validate` replaced by Flyway validation, immutable migrations, real-PostgreSQL SQL tests and V1→V2 regression (approved deviation)</li><li>testing: error-mapping tests, scripted outage, forced timeout and rollback, 100× create, 100× redirect, consistent reads under writes, privacy sentinel tests</li></ul> Scenario C detailed policy stays deferred. **The greenfield schedule risk (estimated 95–125 min against a 70-min target) is accepted as a risk.** The human asked that no further broad planning or architecture review take place. |
+| Human decision rationale | Approach: "Speed to value → Incremental enhancement → Risk mitigation → Validated quality. Keep the solution simple." Further rationale: not recorded. |
+| Artifacts created / modified | None by ChatGPT in the repository |
+| Validation evidence | Not applicable (decision). NFR fitness from AI-016: no NFR needs significant architectural change; compliance has to be shown by implementation tests. Independence limitation (AI-016): same model, shared prior context, and Agent 1 grep-searched three background documents. |
+| Git commit | Not available |
+| Next action | Phase 1 documentation closure and Phase 2 repository setup (AI-018) |
+
+### AI-018 — Phase 1 documentation closure and Phase 2 repository setup
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 05:36:50 – 05:40:16 CST (machine clock): **3 min 26 s elapsed** for Claude Code, plus a final status check. Focused human effort not recorded. |
+| Phase / task | Phase 1 closure; Phase 2 repository and AI setup |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | "Phase 1 Closure and Phase 2 — Repository Setup" brief: record the approvals; resolve D-01–D-32, Q-01–Q-15 and X-01–X-09 in `requirements.md`; mark Phase 1 closed; create a concise `docs/architecture.md` (6 ADRs, API, schema, flows, NFR traceability, increments); create `AGENTS.md` and a minimal `CLAUDE.md` importing it; inspect for and initialize a local Git repository on `main`; verify Git identity without inventing one; create `.gitignore`, `.gitattributes` (LF), a PR template and a minimal README; check GitHub authentication without installing anything. No commit, push, remote, scaffolding, dependencies or CI workflow. 20-min target. |
+| AI recommendation / contribution | <ul><li>**`docs/requirements.md`:** status table records §10–14 approved and **Phase 1 CLOSED**; D-01 to D-32 resolved (approved, approved starting values to validate, or Scenario C deferred: D-24 detail, D-32); Q-01 to Q-15 resolved (Q-13 and Q-15 deferred); X-01 to X-09 resolved; §14.3 lists the implementation-dependent validations not yet evidenced. Wording corrected: AC-05.1/05.2/05.3 (no trim, ASCII/punycode host, as-submitted storage, `String.length()` semantics); AC-10.4 (5 s target measured by script); NFR-12 and §7.1 (`ddl-auto` replacement); §7 (sanitize DB/JSON messages); §9a ("unguessable" → "random… not a security control"). All 12 FRs, 14 NFRs and 2 EPRs preserved.</li><li>**`docs/architecture.md`** created.</li><li>**`AGENTS.md`** and **`CLAUDE.md`** (imports `@AGENTS.md` plus two Claude-specific notes).</li><li>**Git:** no repository existed before; `git init -b main` was run. `.gitignore`, `.gitattributes`, `.github/pull_request_template.md` and `README.md` created.</li></ul> |
+| Human disposition | Pending |
+| Human decision rationale | Pending |
+| Artifacts created / modified | **Created:** `.gitignore`, `.gitattributes`, `.github/pull_request_template.md`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, `.git/` (empty repository, no commits). **Modified:** `docs/requirements.md`, `docs/ai-development-log.md` (dispositions for AI-014, AI-015 and AI-016; AI-017; AI-018). **Not modified:** plan v0.4, both independent review files, the `Phase_1_*` files, `docs/environment-check.md`. |
+| Validation evidence | <ul><li>`git rev-parse` before init → "not a git repository"; `git init -b main` → "Initialized empty Git repository"; `git status` → `## No commits yet on main`, 16 untracked files.</li><li>`.idea/` excluded by `.gitignore` (no longer listed).</li><li>No CR characters in the 8 new or edited text files.</li><li>`git check-attr eol` → `lf` for `mvnw`, `*.sh`, `*.java`.</li><li>A scan of the `*.md` files to be committed for personal or confidential terms found no personal identifiers or employer names; only generic policy wording matched.</li><li>Git identity: `user.name` and `user.email` **NOT SET**.</li><li>GitHub: `gh` not installed; Git Credential Manager `github list` returned no stored accounts; anonymous `git ls-remote https://github.com/git/git.git` succeeded (network reachable). **GitHub authentication not verified.**</li></ul> |
+| Git commit | None (commits need human authorization; identity not set) |
+| Next action | The human provides the Git identity values, decides whether the `Phase_1_*` ChatGPT prompt files should be committed, and authorizes the first commit. Then Phase 3 MVP 1. A GitHub remote or push needs separate authorization and authentication. |
+
+### AI-019 — Phase 3 MVP 1: walking skeleton
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 05:45:55 – 05:53:33 CST (machine clock), **7 min 38 s elapsed** against a 20-min target. Focused human effort not recorded. |
+| Phase / task | Phase 3, MVP 1 (walking skeleton), plus ChatGPT review corrections to the docs |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | "Phase 3 — MVP 1: Walking Skeleton" brief. Read the context; apply six ChatGPT doc corrections; give a brief task plan. Create a minimal Boot 4.1.3 / Java 25 / JDBC / Flyway / Actuator / Testcontainers project with the wrapper; Compose with PostgreSQL only; Flyway V1; timeouts and exposure config; a real-PostgreSQL integration test; verify; runtime smoke; evidence docs. No MVP 2 features, commit, tag or push. |
+| AI recommendation / contribution | **Doc corrections (ChatGPT review):** <ul><li>AGENTS.md: the create `Location` is the relative resource URI, the redirect `Location` is the ASCII-safe stored destination, and `shortUrl` comes from `app.base-url`.</li><li>AGENTS.md: expected 400/404/405/415/410/429/503 mappings are kept; only unexpected errors return 500.</li><li>AGENTS.md: approved dependencies need compatibility verification only; new ones need approval.</li><li>AGENTS.md: the two-statement fallback is kept.</li><li>ADR-1: horizontal scaling of the core, with the single-database and per-instance limiter limits.</li><li>AC-02.1: ASCII-safe redirect `Location`.</li></ul> **Task decomposition:** T1 wrapper; T2 pom (NFR-07/11); T3 Compose and `.env.example` (FR-04, NFR-02/11); T4 Flyway V1 (FR-03 foundation, NFR-12); T5 `application.yml` (NFR-03/04/09, D-26/28/30); T6 Testcontainers integration test (NFR-08/12); T7 smoke and evidence. **Implementation:** see artifacts. Timeouts are set through Hikari `data-source-properties` (`connectTimeout`, `socketTimeout`, `options=-c statement_timeout=2000`), so they also apply to the Testcontainers `@ServiceConnection` URL. Local secrets come from `.env` through `spring.config.import=optional:file:.env[.properties]`, the same file Compose reads. Actuator discovery is disabled. |
+| Human disposition | Pending |
+| Human decision rationale | Pending |
+| Artifacts created / modified | **Created:** `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `compose.yaml`, `.env.example`, `src/main/java/dev/shortener/UrlShortenerApplication.java`, `src/main/resources/application.yml`, `src/main/resources/db/migration/V1__create_short_link_and_daily_stat.sql`, `src/test/java/dev/shortener/TestcontainersConfiguration.java`, `src/test/java/dev/shortener/WalkingSkeletonIntegrationTests.java`, `docs/validation-and-summary.md`. Local only and git-ignored: `.env` (random password, never printed), `target/`. **Modified:** `AGENTS.md`, `docs/architecture.md` (ADR-1), `docs/requirements.md` (AC-02.1), `README.md` (run instructions), `docs/ai-development-log.md` (this entry). |
+| Validation evidence | <ul><li>**Dependency compatibility:** Boot 4.1.3 resolved as provisioned; Spring 7.0.11, Flyway 12.4.0, pgJDBC 42.7.14, HikariCP 7.0.2, Tomcat 11.0.27, Jackson 3.1.8, JUnit 6.0.3, Testcontainers 2.0.5. **No version corrections needed.** Testcontainers 2 class `org.testcontainers.postgresql.PostgreSQLContainer` used.</li><li>**Build:** `./mvnw verify` → 23 tests, 0 failures, BUILD SUCCESS (first run 05:48:49–05:49:34). With quality gates → 23 tests, `spotless:check` clean, SpotBugs `BugInstance size is 0`, BUILD SUCCESS (05:51:39–05:52:23).</li><li>**Spotless (gjf 2.0.0) runs on JDK 25 without a compatibility error.** It found real format violations in the test file, which `spotless:apply` fixed. **No H-12 exception needed.**</li><li>**Runtime smoke:** PostgreSQL 18.7 healthy on `127.0.0.1:5432`, digest `sha256:0115267a…7e71`, volume `shorturl_pgdata`. Flyway "Successfully applied 1 migration … v1". "Started UrlShortenerApplication in 4.242 seconds". `/actuator/health` → HTTP 200 `{"groups":["liveness","readiness"],"status":"UP"}`. `/actuator`, `env`, `beans`, `metrics`, `info` → 404. Both tables present. `statement_timeout`: server default `0`, JDBC session with the app's options `2s`, integration test on the app DataSource `2s`, and `pg_sleep(3)` cancelled. Full table in `docs/validation-and-summary.md`.</li></ul> |
+| Rework | One cycle: Spotless reformatted the test file (formatting only). No dependency or design rework. |
+| Blockers / risks | <ul><li>Git identity still NOT SET, so no commit is possible yet (not blocking development).</li><li>The Mockito/Byte Buddy dynamic-agent warning on JDK 25 is deferred to MVP 2 (configure `-javaagent`).</li><li>This Claude Code session still needs the Docker path set manually; a session restart is recommended.</li></ul> |
+| Deferred checks | DB-outage 503 timing (MVP 3); concurrency, CTE and sentinel tests (MVP 3); gitleaks before the first push; Trivy, JaCoCo and k6 (final); CI workflow (once the human authorizes the first commit and push setup); clean-checkout run (final) |
+| Git commit | None. Git status: 14 untracked entries on `main`, no commits. `.env` and `target/` are ignored. |
+| Next action | ChatGPT review and human acceptance of MVP 1. The human provides the Git identity and authorizes the first commit. Then MVP 2. |
+
+### AI-020 — MVP 1 acceptance and GitHub repository integration (pre-commit)
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 06:04:14 – 06:06:59 CST (machine clock), **2 min 45 s elapsed**, excluding human approval time |
+| Phase / task | Phase 3: MVP 1 acceptance; repository integration |
+| AI tool | ChatGPT (review of MVP 1 and verification that the GitHub repository was public and empty, as reported by the human); Claude Code 2.1.334 (Claude Opus 5.5) for integration |
+| Prompt (sanitized summary) | "MVP 1 Acceptance and GitHub Repository Integration": verify the workspace and identity; check digest pinning and volume coverage; connect `origin` to the human-created public GitHub repository; inspect every staged file; run confidentiality and secret scans; update the log; stop before commit or push. |
+| AI recommendation / contribution | <ul><li>**ChatGPT** reviewed the MVP 1 report, recommended acceptance, and verified that the GitHub repository was publicly accessible and empty (human-reported; not independently re-verified by Claude Code beyond `git ls-remote`).</li><li>**Claude Code** found that the PostgreSQL image was **not digest-pinned** (tag only in both Compose and Testcontainers, short of D-13). It pinned both to `postgres:18-alpine@sha256:0115267a…7e71`. Testcontainers 2.0.5 rejected the `name:tag@digest` form, treating `postgres:18-alpine` as the repository and failing its compatibility check, so all 23 tests errored. The fix uses Testcontainers' documented `asCompatibleSubstituteFor("postgres")`, and the build was re-verified.</li><li>Confirmed the named volume covers PGDATA.</li><li>Connected `origin`.</li><li>Staged the 28 files and scanned them.</li></ul> |
+| Human disposition | **MVP 1: Accepted** by the human engineering owner, after ChatGPT recommended acceptance. AI-019 is therefore Accepted. Integration (this entry): Pending. Commit and push: **awaiting explicit approval**. |
+| Human decision rationale | Not recorded beyond the acceptance statement |
+| Artifacts created / modified | **Modified:** `compose.yaml` (digest pin), `src/test/java/dev/shortener/TestcontainersConfiguration.java` (digest pin and compatible-substitute), `docs/ai-development-log.md`. **Git:** remote `origin` → `https://github.com/mginuga/ShortURL.git` (fetch and push); 28 files staged; **no commit**. |
+| Validation evidence | <ul><li>Before: branch `main`, no commits, no remotes, identity unset (local and effective).</li><li>Image refs before: `postgres:18-alpine` (tag) in both places.</li><li>Image `PGDATA=/var/lib/postgresql/18/docker`; Compose mount `volume shorturl_pgdata -> /var/lib/postgresql`, which covers PGDATA.</li><li>`docker compose config --images` → `postgres:18-alpine@sha256:0115267a…7e71`.</li><li>`./mvnw verify` after the pin: **23 errors** (`IllegalStateException: Failed to verify that image … is a compatible substitute for 'postgres'`). After the fix: **23 tests, 0 failures, SpotBugs 0, BUILD SUCCESS** (06:04:59–06:05:45); the Testcontainers log shows "Creating container for image: postgres:18-alpine@sha256:0115267a…".</li><li>`git ls-remote origin` → no refs, exit 0, so the **remote is empty**.</li><li>Staged list: 28 files. `.env`, `target/`, `.idea/` and logs are not staged.</li><li>Confidentiality grep: no personal or machine identifiers (the one path match is already sanitized as `%USERPROFILE%`), no employer or assignment-source content (policy wording only), no credentials beyond the `.env.example` placeholder, and no transcript markers. The real `.env` password is absent from every candidate (checked without printing it).</li><li>**gitleaks v8.30.1** (Docker, digest `sha256:c00b6bd0…7f`) `dir` scan of the exported index: "scanned ~244 KB … **no leaks found**", exit 0.</li><li>**Positive control:** a fake `ghp_` token → "leaks found: 1", exit 1, so the scanner is effective.</li><li>Git history scan: not applicable (no commits). To be run with `gitleaks git` after the first commit and before pushing.</li></ul> |
+| Rework | One cycle: the digest-pin syntax was incompatible with Testcontainers 2 and was fixed with `asCompatibleSubstituteFor`. |
+| Blockers | Git identity: **resolved**. The human provided the name and the GitHub noreply email, and they are set repo-local only (global config untouched). **Explicit approval** is needed for the initial commit and for the push. GitHub push authentication has not been verified: no `gh`, and no stored GitHub credential in Git Credential Manager, so the first push will prompt through Git Credential Manager. |
+| Git commit | None |
+| Next action | The human provides the Git name and email and approves the commit and push. Claude Code sets the repo-local identity, commits with the agreed message, runs `gitleaks git` on the history, pushes `main`, then creates `feature/greenfield` for MVP 2. |
