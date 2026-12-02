@@ -51,24 +51,26 @@ public class RedirectService {
    * redirect. Unknown and malformed codes throw before anything is recorded (AC-06.3).
    */
   public Link redirect(String shortCode, boolean count) {
+    // One decision instant per redirect (B01, D-07): later used for the expiry check as well as
+    // the analytics timestamp and UTC day.
+    Instant decisionInstant = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     Link link = resolve(shortCode);
     if (count) {
-      recordSafely(link);
+      recordSafely(link, decisionInstant);
     }
     return link;
   }
 
   /** Returns the link, or throws {@link LinkNotFoundException} for unknown or malformed codes. */
-  public Link resolve(String shortCode) {
+  private Link resolve(String shortCode) {
     if (!ShortCode.isWellFormed(shortCode)) {
       throw new LinkNotFoundException(); // no database lookup (D-21, AC-02.2)
     }
     return repository.findByShortCode(shortCode).orElseThrow(LinkNotFoundException::new);
   }
 
-  private void recordSafely(Link link) {
-    // One instant for both the timestamp and the UTC day (D-07, D-27).
-    Instant accessedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+  private void recordSafely(Link link, Instant accessedAt) {
+    // The same instant gives the timestamp and the UTC day (D-07, D-27).
     try {
       repository.recordRedirect(
           link.id(), accessedAt, LocalDate.ofInstant(accessedAt, ZoneOffset.UTC));

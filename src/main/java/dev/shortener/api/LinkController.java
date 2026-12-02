@@ -4,8 +4,8 @@ import dev.shortener.AppProperties;
 import dev.shortener.domain.Link;
 import dev.shortener.domain.LinkAnalytics;
 import dev.shortener.domain.LinkDetails;
-import dev.shortener.domain.LinkStatus;
 import dev.shortener.service.LinkService;
+import dev.shortener.service.WithStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -104,7 +104,8 @@ public class LinkController {
   public LinkResponses.Details details(
       @Parameter(description = "7 case-sensitive Base62 characters") @PathVariable
           String shortCode) {
-    LinkDetails link = linkService.details(shortCode);
+    WithStatus<LinkDetails> result = linkService.details(shortCode);
+    LinkDetails link = result.value();
     return new LinkResponses.Details(
         link.shortCode(),
         properties.shortUrl(link.shortCode()),
@@ -112,7 +113,7 @@ public class LinkController {
         link.createdAt(),
         link.lastAccessedAt(),
         link.totalRedirects(),
-        LinkStatus.ACTIVE);
+        result.status());
   }
 
   @Operation(
@@ -133,10 +134,11 @@ public class LinkController {
   public LinkResponses.Analytics analytics(
       @Parameter(description = "7 case-sensitive Base62 characters") @PathVariable
           String shortCode) {
-    LinkAnalytics analytics = linkService.analytics(shortCode);
+    WithStatus<LinkAnalytics> result = linkService.analytics(shortCode);
+    LinkAnalytics analytics = result.value();
     return new LinkResponses.Analytics(
         analytics.shortCode(),
-        LinkStatus.ACTIVE,
+        result.status(),
         analytics.totalRedirects(),
         analytics.daily().stream()
             .map(day -> new LinkResponses.Day(day.date(), day.count()))

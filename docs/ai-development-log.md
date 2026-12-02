@@ -478,3 +478,20 @@ Notes:
 - These are single observations of different scopes, so they show no trend and **support no productivity claim**.
 - MVP 3's active time is the gap between command timestamps; its end is approximate.
 - Wall-clock figures include human waiting and are not effort.
+
+### AI-028 — Scenario B: brownfield assessment and behaviour-preserving refactor
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 10:30:33 CST until the refactor commit (machine clock); part of the 35-minute Scenario B timebox |
+| Phase / task | Scenario B, B-T01 (assessment and traceability) and B-T02 (refactor) |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5); ChatGPT independently reviewed the assessment (as reported by the human) |
+| Prompt (sanitized summary) | "Scenario B — Brownfield Enhancement: Link Expiry". Accept the read-only assessment: B01–B08, B10 and B11 accepted, B09 deferred. Record the assessment, then refactor with no behaviour change before any expiry work, in a separate commit. |
+| Baseline verification | <ul><li>`v0.1-greenfield^{commit}` = `fe7370a9` = `origin/main`. Tree `2f2f7aa…` is identical to the reviewed `39ab204`.</li><li>187-test baseline evidence is in `docs/validation-and-summary.md` (MVP 3).</li><li>`feature/brownfield` was created from `26ea4ea` (the tag plus 4 closure doc files, no code change) so that the AI log stays in order.</li></ul> |
+| AI recommendation / contribution | <ul><li>**B-T01:** `docs/scenarios.md` (new): baseline, the 11 findings with dispositions, impacted components, migration and compatibility risks, the refactor/feature split, scope and deferrals. The findings are classified as **prospective change-impact findings**: not defects in the greenfield baseline and not AI hallucinations.</li><li>**B01:** `RedirectService.redirect` reads the `Clock` once (µs) and passes that decision instant to analytics recording. `resolve` became private (no other callers).</li><li>**B04:** status is computed in one place (`LinkService.statusAt`, still always `ACTIVE`). The details and analytics service methods return `WithStatus<T>`, and the controller no longer hard-codes `ACTIVE`. `create` uses the same `now()` helper.</li><li>**B05:** `LinkRepository.LINK_COLUMNS` is shared by the redirect lookup and the details read.</li><li>**B07:** test `HttpClient` connect timeout of 10 s; a 30 s timeout on every helper request; `runConcurrently` waits are bounded (60 s); the concurrent reader stops in `finally` with a bounded join (30 s), is interrupted otherwise, and the test asserts it terminated.</li><li>**B06/B08:** `MigrationRegressionTests` creates a throwaway database per test in the shared container (dropped `WITH (FORCE)` afterwards) and migrates it with the Flyway API to an exact target. The V1-only evidence is in place.</li><li>**B11 / FV-04:** a new real-database test. With the row lock held, `recordRedirect` raises **`org.springframework.dao.QueryTimeoutException` with SQLSTATE 57014**, and the redirect logs `category=timeout`. FV-04 is closed.</li></ul> |
+| Human disposition | Pending |
+| Human decision rationale | Pending |
+| Artifacts created / modified | `docs/scenarios.md` (new); main: `service/{RedirectService, LinkService, WithStatus (new)}`, `api/LinkController`, `persistence/LinkRepository`; test: `IntegrationTest`, `AnalyticsIntegrationTests`, `ResilienceIntegrationTests`, `MigrationRegressionTests` (new) |
+| Validation evidence | <ul><li>Targeted run 10:34:33–10:35:37: 35 tests pass. Evidence lines: lock timeout → 302 in 2,029 ms; `QueryTimeoutException sqlState=57014`; paused DB → 503 in 5,007–5,046 ms.</li><li>**Refactoring checkpoint** `./mvnw verify` 10:35:42–10:36:54: **189 tests, 0 failures/errors/skipped**. Spotless clean; SpotBugs 0; BUILD SUCCESS.</li><li>No baseline assertion was weakened or changed. The only edits to baseline tests are structural: reader cleanup, bounded waits, the shared lock helper, and removing a now-redundant explicit timeout.</li></ul> |
+| Rework | None |
+| Git commit | `refactor: prepare existing URL shortener for expiry and improve test reliability` on `feature/brownfield` |
+| Next action | B-T03: V2 and expiry |

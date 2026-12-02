@@ -4,6 +4,7 @@ import dev.shortener.domain.Link;
 import dev.shortener.domain.LinkAnalytics;
 import dev.shortener.domain.LinkDetails;
 import dev.shortener.domain.LinkNotFoundException;
+import dev.shortener.domain.LinkStatus;
 import dev.shortener.domain.ShortCode;
 import dev.shortener.domain.ShortCodeExhaustedException;
 import dev.shortener.domain.ShortCodeGenerator;
@@ -48,7 +49,7 @@ public class LinkService {
    */
   public Link create(String originalUrl) {
     validator.validate(originalUrl);
-    Instant createdAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS); // UTC, µs (D-07)
+    Instant createdAt = now(); // UTC, µs (D-07)
 
     for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       String code = generator.next();
@@ -64,15 +65,27 @@ public class LinkService {
   }
 
   /** Link details with totals (FR-06, FR-07). Malformed codes are rejected without a lookup. */
-  public LinkDetails details(String shortCode) {
+  public WithStatus<LinkDetails> details(String shortCode) {
     requireWellFormed(shortCode);
-    return repository.findDetails(shortCode).orElseThrow(LinkNotFoundException::new);
+    LinkDetails details = repository.findDetails(shortCode).orElseThrow(LinkNotFoundException::new);
+    return new WithStatus<>(details, statusAt(now()));
   }
 
   /** Total and per-UTC-day counts from one consistent read (FR-06, FR-14). */
-  public LinkAnalytics analytics(String shortCode) {
+  public WithStatus<LinkAnalytics> analytics(String shortCode) {
     requireWellFormed(shortCode);
-    return repository.findAnalytics(shortCode).orElseThrow(LinkNotFoundException::new);
+    LinkAnalytics analytics =
+        repository.findAnalytics(shortCode).orElseThrow(LinkNotFoundException::new);
+    return new WithStatus<>(analytics, statusAt(now()));
+  }
+
+  /** The single place where the API status is computed. Greenfield links never expire. */
+  private static LinkStatus statusAt(Instant decisionInstant) {
+    return LinkStatus.ACTIVE;
+  }
+
+  private Instant now() {
+    return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
   }
 
   private static void requireWellFormed(String shortCode) {

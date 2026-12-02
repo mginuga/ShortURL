@@ -25,6 +25,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LinkRepository {
 
+  /**
+   * Columns every single-link read selects (B05). A schema change to the link row is made here
+   * once, so the redirect and details reads cannot drift apart. A constant, never user input.
+   */
+  private static final String LINK_COLUMNS = "id, short_code, original_url, created_at";
+
   private final JdbcClient jdbc;
 
   public LinkRepository(JdbcClient jdbc) {
@@ -53,12 +59,7 @@ public class LinkRepository {
   }
 
   public Optional<Link> findByShortCode(String shortCode) {
-    return jdbc.sql(
-            """
-            SELECT id, short_code, original_url, created_at
-            FROM short_link
-            WHERE short_code = :shortCode
-            """)
+    return jdbc.sql("SELECT " + LINK_COLUMNS + " FROM short_link WHERE short_code = :shortCode")
         .param("shortCode", shortCode)
         .query(LinkRepository::mapLink)
         .optional();
@@ -94,11 +95,10 @@ public class LinkRepository {
 
   public Optional<LinkDetails> findDetails(String shortCode) {
     return jdbc.sql(
-            """
-            SELECT short_code, original_url, created_at, last_accessed_at, total_redirects
-            FROM short_link
-            WHERE short_code = :shortCode
-            """)
+            "SELECT "
+                + LINK_COLUMNS
+                + ", last_accessed_at, total_redirects FROM short_link"
+                + " WHERE short_code = :shortCode")
         .param("shortCode", shortCode)
         .query((rs, rowNum) ->
             new LinkDetails(
