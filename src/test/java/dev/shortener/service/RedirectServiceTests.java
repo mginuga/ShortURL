@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.shortener.domain.Link;
+import dev.shortener.domain.LinkExpiredException;
 import dev.shortener.domain.LinkNotFoundException;
 import dev.shortener.persistence.LinkRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -32,7 +33,8 @@ class RedirectServiceTests {
   /** Just before UTC midnight; the clock's own zone (UTC+14) is already on the next day. */
   private static final Instant NOW = Instant.parse("2026-12-02T23:59:59.999999999Z");
 
-  private static final Link LINK = new Link(42L, "Abc1234", "https://example.com/", Instant.EPOCH);
+  private static final Link LINK =
+      new Link(42L, "Abc1234", "https://example.com/", Instant.EPOCH, null);
 
   private final LinkRepository repository = mock(LinkRepository.class);
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
@@ -99,6 +101,43 @@ class RedirectServiceTests {
 
     assertThat(service.redirect("Abc1234", true)).isSameAs(LINK);
     assertThat(failures()).isEqualTo(1.0);
+  }
+
+  // --- FR-08: expiry uses the same decision instant as analytics (B01, B10) ---------------------
+
+  @Test
+  void linkExpiringOneMicrosecondAfterTheDecisionInstantIsRedirectedAndRecordedAtThatInstant() {
+    Link link =
+        new Link(
+            42L,
+            "Abc1234",
+            "https://example.com/",
+            Instant.EPOCH,
+            Instant.parse("2026-12-03T00:00:00Z"));
+    when(repository.findByShortCode("Abc1234")).thenReturn(Optional.of(link));
+
+    assertThat(service.redirect("Abc1234", true)).isSameAs(link);
+
+    verify(repository)
+        .recordRedirect(
+            42L, Instant.parse("2026-12-02T23:59:59.999999Z"), LocalDate.parse("2026-12-02"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false}) // GET counts, HEAD does not: both are 410 when expired
+  void linkExpiringAtTheDecisionInstantIsGoneAndNeverRecorded(boolean count) {
+    Link link =
+        new Link(
+            42L,
+            "Abc1234",
+            "https://example.com/",
+            Instant.EPOCH,
+            Instant.parse("2026-12-02T23:59:59.999999Z"));
+    when(repository.findByShortCode("Abc1234")).thenReturn(Optional.of(link));
+
+    assertThatThrownBy(() -> service.redirect("Abc1234", count))
+        .isInstanceOf(LinkExpiredException.class);
+    verify(repository, never()).recordRedirect(anyLong(), any(), any());
   }
 
   private double failures() {

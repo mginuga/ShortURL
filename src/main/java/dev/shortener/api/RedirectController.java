@@ -38,7 +38,8 @@ public class RedirectController {
       description =
           "GET is counted as one recorded redirect decision (not a confirmed visit or a unique"
               + " visitor). HEAD returns the same status and headers and is never counted. If"
-              + " recording analytics fails, the redirect is still returned.")
+              + " recording analytics fails, the redirect is still returned. An expired link returns 410"
+              + " and is not counted.")
   @ApiResponse(
       responseCode = "302",
       description = "Found",
@@ -49,6 +50,13 @@ public class RedirectController {
   @ApiResponse(
       responseCode = "404",
       description = "Unknown or malformed short code",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "410",
+      description = "The link has expired (GET and HEAD; never counted)",
       content =
           @Content(
               mediaType = "application/problem+json",

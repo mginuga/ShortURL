@@ -292,3 +292,60 @@ Run these against the Compose stack (README Option A). The human records the res
 | FV-04 | Verify the actual PostgreSQL timeout exception translation: which Spring exception a real `statement_timeout` cancellation produces (and so the logged category), beyond the mocked `QueryTimeoutException`. |
 
 These are in addition to the existing final gates, which stay open: JaCoCo ≥ 80%, Trivy, k6, CI, a clean-checkout run, and the full-history confidentiality review before any public release.
+
+## Scenario B — Brownfield: link expiry (Flyway V2)
+Branch `feature/brownfield`: refactor commit `e29f447`, then the feature commit. Runs on 2026-12-02 (CST machine clock).
+
+### Automated suite
+| Checkpoint | Run | Result |
+|---|---|---|
+| Refactor (no behaviour change) | `./mvnw verify` 10:35:42–10:36:54 | **189 tests**, 0 failures/errors/skipped; Spotless clean; SpotBugs 0 |
+| Feature (final regression) | `./mvnw verify` 10:44:28–10:45:45 | **230 tests**, 0 failures/errors/skipped; Spotless clean; SpotBugs 0 |
+
+New tests, 43 in total: `ExpiryIntegrationTests` 17, `ExpiryParserTests` 16, `LinkStatusTests` 4, `MigrationRegressionTests` 2, `ResilienceIntegrationTests` +1, `RedirectServiceTests` +3. Totals: 124 unit and 106 integration.
+
+**Baseline test changes (all documented, none weakened):**
+- Mechanical signature updates: `Link` gained `expiresAt`, `create` gained `expiresAt`, `insertIfCodeFree` gained a 4th matcher. These are in `LinkServiceTests`, `DomainTests`, `RedirectServiceTests` and `LinkApiIntegrationTests`.
+- `WalkingSkeletonIntegrationTests`, two version-specific assertions updated:
+  - applied versions `[1]` → `[1, 2]`;
+  - "expiry not yet present" → "V2 adds nullable `timestamptz` `expires_at`".
+
+  The V1-only evidence moved to `MigrationRegressionTests.isolatedDatabaseCanBeMigratedToExactlyV1`.
+- Structural reliability changes (B07): reader cleanup, bounded waits, the shared lock helper.
+
+### AC → test matrix (Scenario B)
+| AC / finding | Evidence |
+|---|---|
+| AC-08.1 optional, offset required, no TTL | `ExpiryIntegrationTests.omittedAndNullExpiryKeepTheGreenfieldBehaviour`, `nonUtcOffsetIsNormalizedToUtcInTheResponseAndTheDatabase`, `invalidExpiryIsA400ProblemAndNothingIsStored` (no offset, garbage, empty, `P30D`), `nonStringExpiryIsA400Problem`; `ExpiryParserTests` (11 malformed forms, never trimmed) |
+| AC-08.2 at or before creation → 400 | `invalidExpiry…` (past; equal; equal with a −06:00 offset); `oneMicrosecondAfterCreationIsAccepted` |
+| B02 µs normalization | `invalid…` case `10:15:30.1234569Z` (equal after truncation → 400); `ExpiryParserTests.subMicrosecondDigitsAreTruncatedNotRounded` |
+| AC-08.3 boundary (fixed clock) | `boundaryCountsOnlyActiveGetsAndKeepsHistoryAfterExpiry`: −1 µs → 302; at expiry → 410; +1 day → 410. `LinkStatusTests` (null, −1 µs, equal, +1 µs). |
+| AC-08.4 / AC-06.3 expired not counted | `boundary…`: total stays 2 and `lastAccessedAt` stays at −1 µs after 410 GET and HEAD; `RedirectServiceTests.linkExpiringAtTheDecisionInstantIsGoneAndNeverRecorded` (GET and HEAD) |
+| B01 same instant for expiry and analytics | `RedirectServiceTests.linkExpiringOneMicrosecondAfterTheDecisionInstant…` (recorded at `23:59:59.999999Z`, day `2026-12-02`); `boundary…` (`lastAccessedAt` = the −1 µs instant) |
+| B10 HEAD | `boundary…` (active HEAD 302 not counted; expired HEAD 410) |
+| AC-08.5 history kept, status | `boundary…`: details and analytics 200, both `EXPIRED`, total 2, daily `[{2026-12-02, 2}]` |
+| AC-08.6 / NFR-12 V1 data | `MigrationRegressionTests.v1DataSurvivesV2UnchangedAndStillRedirects` (below) |
+| B03 constraint → 500, not 400 | `unexpectedConstraintViolationIsASanitized500`; the database CHECK is enforced in `MigrationRegressionTests` |
+| AC-10.2 / AC-10.3 410 problem | `boundary…`: `application/problem+json`, `type` `about:blank`, `status` 410, no `Location`, no URL |
+| Sanitized 400 | `invalidExpiry…`: the body never contains the submitted value or the URL; `ExpiryParserTests.detailsNeverEchoTheInput` |
+| Existing 404 behaviour | `unknownAndMalformedCodesStay404` and the unchanged greenfield tests |
+| AC-11.3 docs | `openApiDocumentsExpiry` (410 on GET and HEAD, `expiresAt` on the request schema, `EXPIRED`); README |
+| B11 / FV-04 | `ResilienceIntegrationTests.realStatementTimeoutTranslatesToQueryTimeoutExceptionAndTimeoutCategory`: `QueryTimeoutException`, SQLSTATE 57014, `category=timeout` |
+
+### V1 → V2 migration evidence (isolated database)
+`MigrationRegressionTests` creates a throwaway database per test in the shared container and drops it afterwards. Flyway is applied with an exact target. The test:
+1. Migrates to V1 only, and inserts an unvisited link plus a visited non-ASCII link (µs timestamps, total 5, daily rows `{11-03: 2, 11-04: 3}`).
+2. Migrates to V2: applied versions are `[1, 2]`.
+3. Checks every link and stat row is **identical** before and after (codes, URLs, timestamps, totals, daily counts), and that both migrated links have a **null** `expires_at`.
+4. Redirects the migrated link through the real `RedirectService` and `LinkRepository` on the migrated database: ASCII-safe URI, total 6 with `lastAccessedAt` set, Σ daily = 6.
+5. Confirms the V2 CHECK `ck_short_link_expires_after_created` rejects `expires_at = created_at` and `< created_at`.
+6. Confirms new links insert with and without an expiry.
+
+### Test effectiveness (temporary mutations, reverted and grep-verified)
+| Mutation | Detected by |
+|---|---|
+| Boundary `>=` → `>` (`decisionInstant.isAfter(expiresAt)`) | 4 failures: `LinkStatusTests.exactlyAtExpiryIsExpired`, `ExpiryIntegrationTests.boundary…`, `RedirectServiceTests.linkExpiringAtTheDecisionInstant…` [GET and HEAD] |
+| µs truncation removed from `ExpiryParser` | 2 failures: `ExpiryParserTests.subMicrosecond…` and `invalidExpiry…` case [8] (201 instead of 400, because PostgreSQL rounded the value up) |
+
+### Quality gates
+`./mvnw verify` pass (230); Spotless pass; SpotBugs 0 (no new suppression); secret scan before each push (AI-028, AI-029). The runtime smoke and Compose stack were **not re-run** in Scenario B. FV-02 (smoke hardening) and the outstanding final gates remain open.

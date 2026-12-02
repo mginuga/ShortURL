@@ -35,16 +35,17 @@ class WalkingSkeletonIntegrationTests extends IntegrationTest {
   }
 
   @Test
-  void flywayAppliedV1Successfully() {
+  void flywayAppliedV1AndV2Successfully() {
+    // Scenario B: V2 adds expiry. V1-only evidence lives in MigrationRegressionTests.
     List<String> applied =
         jdbc.sql("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")
             .query(String.class)
             .list();
-    assertThat(applied).containsExactly("1");
+    assertThat(applied).containsExactly("1", "2");
   }
 
   @Test
-  void bothV1TablesExistAndExpiryIsNotYetPresent() {
+  void bothV1TablesExistAndV2AddsNullableExpiry() {
     List<String> tables =
         jdbc.sql(
                 "SELECT table_name FROM information_schema.tables "
@@ -54,13 +55,13 @@ class WalkingSkeletonIntegrationTests extends IntegrationTest {
             .list();
     assertThat(tables).containsExactly("link_daily_stat", "short_link");
 
-    Integer expiresAt =
+    String expiresAt =
         jdbc.sql(
-                "SELECT count(*) FROM information_schema.columns "
+                "SELECT data_type || ' nullable=' || is_nullable FROM information_schema.columns "
                     + "WHERE table_name = 'short_link' AND column_name = 'expires_at'")
-            .query(Integer.class)
+            .query(String.class)
             .single();
-    assertThat(expiresAt).isZero(); // FR-08 arrives with Flyway V2 in brownfield (H-03)
+    assertThat(expiresAt).isEqualTo("timestamp with time zone nullable=YES"); // FR-08, V2
   }
 
   @Test

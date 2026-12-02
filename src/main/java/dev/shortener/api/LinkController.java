@@ -52,14 +52,15 @@ public class LinkController {
               + " 2,048 characters, ASCII or punycode host, no user info, whitespace or control"
               + " characters). Every call creates an independent link, even for a repeated"
               + " destination. shortUrl is built from the configured base URL, never from"
-              + " request headers.")
+              + " request headers. Optional expiresAt sets an absolute expiry.")
   @ApiResponse(
       responseCode = "201",
       description = "Created",
       headers = @Header(name = "Location", description = "/api/v1/urls/{shortCode} (relative)"))
   @ApiResponse(
       responseCode = "400",
-      description = "Invalid URL or malformed JSON",
+      description =
+          "Invalid URL, invalid expiresAt (malformed, no offset, or not later than creation) or malformed JSON",
       content =
           @Content(
               mediaType = "application/problem+json",
@@ -75,7 +76,7 @@ public class LinkController {
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<CreateLinkResponse> create(@RequestBody CreateLinkRequest request) {
-    Link link = linkService.create(request.originalUrl());
+    Link link = linkService.create(request.originalUrl(), request.expiresAt());
     // Relative resource URI: never derived from the request Host or forwarded headers (D-08).
     URI location = URI.create("/api/v1/urls/" + link.shortCode());
     return ResponseEntity.created(location)
@@ -84,14 +85,17 @@ public class LinkController {
                 link.shortCode(),
                 properties.shortUrl(link.shortCode()),
                 link.originalUrl(),
-                link.createdAt()));
+                link.createdAt(),
+                link.expiresAt()));
   }
 
   @Operation(
       summary = "Get link details",
       description =
           "totalRedirects counts recorded GET redirects (not HEAD, not confirmed visits, not"
-              + " unique visitors). lastAccessedAt is null until the first counted redirect.")
+              + " unique visitors). lastAccessedAt is null until the first counted redirect. status is"
+              + " EXPIRED once the current time is at or after expiresAt; expired links stay readable"
+              + " with their history.")
   @ApiResponse(responseCode = "200", description = "OK")
   @ApiResponse(
       responseCode = "404",
@@ -111,6 +115,7 @@ public class LinkController {
         properties.shortUrl(link.shortCode()),
         link.originalUrl(),
         link.createdAt(),
+        link.expiresAt(),
         link.lastAccessedAt(),
         link.totalRedirects(),
         result.status());

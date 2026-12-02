@@ -1,7 +1,9 @@
 package dev.shortener.api;
 
+import dev.shortener.domain.LinkExpiredException;
 import dev.shortener.domain.LinkNotFoundException;
 import dev.shortener.domain.ShortCodeExhaustedException;
+import dev.shortener.validation.InvalidExpiryException;
 import dev.shortener.validation.InvalidUrlException;
 import java.net.URI;
 import org.jspecify.annotations.Nullable;
@@ -27,8 +29,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * <ul>
  *   <li>The inherited {@link ResponseEntityExceptionHandler} gives the framework-native 400
  *       (malformed JSON), 404 (no route), 405 and 415 responses with generic, safe details.
- *   <li>The handlers below add 400 (invalid URL), 404 (unknown or malformed code), 503 (approved
- *       database-availability exceptions and code exhaustion) and 500 (anything else).
+ *   <li>The handlers below add 400 (invalid URL or expiry), 404 (unknown or malformed code), 410
+ *       (expired link), 503 (approved database-availability exceptions and code exhaustion) and 500
+ *       (anything else).
  * </ul>
  *
  * Details are fixed strings: they never echo URLs, SQL, database or parser messages, class names or
@@ -43,6 +46,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(InvalidUrlException.class)
   ProblemDetail invalidUrl(InvalidUrlException ex) {
     return problem(HttpStatus.BAD_REQUEST, ex.reason().detail());
+  }
+
+  @ExceptionHandler(InvalidExpiryException.class)
+  ProblemDetail invalidExpiry(InvalidExpiryException ex) {
+    return problem(HttpStatus.BAD_REQUEST, ex.reason().detail());
+  }
+
+  @ExceptionHandler(LinkExpiredException.class)
+  ProblemDetail expired(LinkExpiredException ex) {
+    return problem(HttpStatus.GONE, "Short link has expired.");
   }
 
   @ExceptionHandler(LinkNotFoundException.class)

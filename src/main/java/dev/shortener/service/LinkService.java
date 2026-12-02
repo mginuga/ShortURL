@@ -9,11 +9,14 @@ import dev.shortener.domain.ShortCode;
 import dev.shortener.domain.ShortCodeExhaustedException;
 import dev.shortener.domain.ShortCodeGenerator;
 import dev.shortener.persistence.LinkRepository;
+import dev.shortener.validation.ExpiryParser;
+import dev.shortener.validation.InvalidExpiryException;
 import dev.shortener.validation.UrlValidator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -46,17 +49,24 @@ public class LinkService {
   /**
    * Validates and stores {@code originalUrl} exactly as submitted under a new code. Every call
    * creates an independent link, even for a repeated destination (D-09).
+   *
+   * @param expiresAt optional ISO-8601 timestamp with an offset (FR-08); null means no expiry
    */
-  public Link create(String originalUrl) {
+  public Link create(String originalUrl, @Nullable String expiresAt) {
     validator.validate(originalUrl);
     Instant createdAt = now(); // UTC, µs (D-07)
+    // Both instants are UTC and truncated to µs, so this compares exactly what is stored (B02).
+    Instant expiry = ExpiryParser.parse(expiresAt);
+    if (expiry != null && !expiry.isAfter(createdAt)) {
+      throw new InvalidExpiryException(InvalidExpiryException.Reason.NOT_AFTER_CREATION);
+    }
 
     for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       String code = generator.next();
-      Optional<Long> id = repository.insertIfCodeFree(code, originalUrl, createdAt);
+      Optional<Long> id = repository.insertIfCodeFree(code, originalUrl, createdAt, expiry);
       if (id.isPresent()) {
         log.info("event=link_created shortCode={}", code);
-        return new Link(id.get(), code, originalUrl, createdAt);
+        return new Link(id.get(), code, originalUrl, createdAt, expiry);
       }
       log.warn("event=short_code_collision attempt={}", attempt);
     }
@@ -68,7 +78,7 @@ public class LinkService {
   public WithStatus<LinkDetails> details(String shortCode) {
     requireWellFormed(shortCode);
     LinkDetails details = repository.findDetails(shortCode).orElseThrow(LinkNotFoundException::new);
-    return new WithStatus<>(details, statusAt(now()));
+    return new WithStatus<>(details, LinkStatus.at(details.expiresAt(), now()));
   }
 
   /** Total and per-UTC-day counts from one consistent read (FR-06, FR-14). */
@@ -76,12 +86,7 @@ public class LinkService {
     requireWellFormed(shortCode);
     LinkAnalytics analytics =
         repository.findAnalytics(shortCode).orElseThrow(LinkNotFoundException::new);
-    return new WithStatus<>(analytics, statusAt(now()));
-  }
-
-  /** The single place where the API status is computed. Greenfield links never expire. */
-  private static LinkStatus statusAt(Instant decisionInstant) {
-    return LinkStatus.ACTIVE;
+    return new WithStatus<>(analytics, LinkStatus.at(analytics.expiresAt(), now()));
   }
 
   private Instant now() {

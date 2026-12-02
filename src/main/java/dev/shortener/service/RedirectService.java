@@ -1,7 +1,9 @@
 package dev.shortener.service;
 
 import dev.shortener.domain.Link;
+import dev.shortener.domain.LinkExpiredException;
 import dev.shortener.domain.LinkNotFoundException;
+import dev.shortener.domain.LinkStatus;
 import dev.shortener.domain.ShortCode;
 import dev.shortener.persistence.LinkRepository;
 import io.micrometer.core.instrument.Counter;
@@ -51,10 +53,14 @@ public class RedirectService {
    * redirect. Unknown and malformed codes throw before anything is recorded (AC-06.3).
    */
   public Link redirect(String shortCode, boolean count) {
-    // One decision instant per redirect (B01, D-07): later used for the expiry check as well as
-    // the analytics timestamp and UTC day.
+    // One decision instant per redirect (B01, D-07): the expiry check, the analytics timestamp and
+    // the UTC day all use it.
     Instant decisionInstant = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     Link link = resolve(shortCode);
+    // Expired GET and HEAD both return 410 and are never counted (AC-08.3, AC-08.4, B10).
+    if (LinkStatus.at(link.expiresAt(), decisionInstant) == LinkStatus.EXPIRED) {
+      throw new LinkExpiredException();
+    }
     if (count) {
       recordSafely(link, decisionInstant);
     }

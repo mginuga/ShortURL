@@ -6,6 +6,8 @@ import dev.shortener.domain.LinkAnalytics.DailyCount;
 import dev.shortener.domain.LinkDetails;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -29,7 +31,7 @@ public class LinkRepository {
    * Columns every single-link read selects (B05). A schema change to the link row is made here
    * once, so the redirect and details reads cannot drift apart. A constant, never user input.
    */
-  private static final String LINK_COLUMNS = "id, short_code, original_url, created_at";
+  private static final String LINK_COLUMNS = "id, short_code, original_url, created_at, expires_at";
 
   private final JdbcClient jdbc;
 
@@ -43,17 +45,19 @@ public class LinkRepository {
    *
    * @return the new row id, or empty if {@code shortCode} already exists
    */
-  public Optional<Long> insertIfCodeFree(String shortCode, String originalUrl, Instant createdAt) {
+  public Optional<Long> insertIfCodeFree(
+      String shortCode, String originalUrl, Instant createdAt, @Nullable Instant expiresAt) {
     return jdbc.sql(
             """
-            INSERT INTO short_link (short_code, original_url, created_at)
-            VALUES (:shortCode, :originalUrl, :createdAt)
+            INSERT INTO short_link (short_code, original_url, created_at, expires_at)
+            VALUES (:shortCode, :originalUrl, :createdAt, :expiresAt)
             ON CONFLICT (short_code) DO NOTHING
             RETURNING id
             """)
         .param("shortCode", shortCode)
         .param("originalUrl", originalUrl)
         .param("createdAt", OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC))
+        .param("expiresAt", utc(expiresAt), Types.TIMESTAMP_WITH_TIMEZONE)
         .query(Long.class)
         .optional();
   }
@@ -105,6 +109,7 @@ public class LinkRepository {
                 rs.getString("short_code"),
                 rs.getString("original_url"),
                 instant(rs, "created_at"),
+                instant(rs, "expires_at"),
                 instant(rs, "last_accessed_at"),
                 rs.getLong("total_redirects")))
         .optional();
@@ -118,7 +123,7 @@ public class LinkRepository {
     List<Map<String, Object>> rows =
         jdbc.sql(
                 """
-                SELECT l.short_code, l.total_redirects, d.stat_date, d.redirect_count
+                SELECT l.short_code, l.expires_at, l.total_redirects, d.stat_date, d.redirect_count
                 FROM short_link l
                 LEFT JOIN link_daily_stat d ON d.link_id = l.id
                 WHERE l.short_code = :shortCode
@@ -143,8 +148,23 @@ public class LinkRepository {
     return Optional.of(
         new LinkAnalytics(
             (String) first.get("short_code"),
+            toInstant(first.get("expires_at")),
             ((Number) first.get("total_redirects")).longValue(),
             daily));
+  }
+
+  /** Column-map values (B09 deferred): pgJDBC returns {@code Timestamp} for timestamptz. */
+  private static @Nullable Instant toInstant(@Nullable Object value) {
+    return switch (value) {
+      case null -> null;
+      case Timestamp timestamp -> timestamp.toInstant();
+      case OffsetDateTime offsetDateTime -> offsetDateTime.toInstant();
+      default -> throw new IllegalStateException("Unexpected timestamptz type");
+    };
+  }
+
+  private static @Nullable OffsetDateTime utc(@Nullable Instant instant) {
+    return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
   }
 
   private static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
@@ -157,6 +177,7 @@ public class LinkRepository {
         rs.getLong("id"),
         rs.getString("short_code"),
         rs.getString("original_url"),
-        rs.getObject("created_at", OffsetDateTime.class).toInstant());
+        rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+        instant(rs, "expires_at"));
   }
 }

@@ -2,7 +2,7 @@
 
 A runnable URL shortener prototype: create short links, redirect, count redirects (total and per UTC day) and expire links. It is built as an engineer-led, AI-assisted engineering exercise across greenfield, brownfield and ambiguous-requirement scenarios.
 
-> **Status:** Greenfield accepted and tagged `v0.1-greenfield` (MVP 1–3: create, redirect, analytics, details, API docs, container runtime). Expiry arrives in the brownfield scenario (not started). See [docs/project-status.md](docs/project-status.md).
+> **Status:** Greenfield accepted and tagged `v0.1-greenfield`. **Scenario B (brownfield): optional link expiry with Flyway V2**, implemented on `feature/brownfield` and awaiting review. See [docs/project-status.md](docs/project-status.md).
 
 ## Prerequisites
 - JDK 25
@@ -37,7 +37,13 @@ curl -i -H 'Content-Type: application/json' \
   -d '{"originalUrl":"https://example.com/docs?page=1#top"}' \
   http://localhost:8080/api/v1/urls
 # {"shortCode":"d9knCE6","shortUrl":"http://localhost:8080/r/d9knCE6",
-#  "originalUrl":"https://example.com/docs?page=1#top","createdAt":"2026-12-02T13:03:40.522842Z"}
+#  "originalUrl":"https://example.com/docs?page=1#top","createdAt":"2026-12-02T13:03:40.522842Z","expiresAt":null}
+
+# Create with an optional absolute expiry (ISO-8601 with an offset; stored as UTC, µs precision)
+curl -i -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://example.com/sale","expiresAt":"2026-12-31T23:59:59+01:00"}' \
+  http://localhost:8080/api/v1/urls
+# {..., "expiresAt":"2026-12-31T22:59:59Z"}
 
 # Redirect (curl does not follow it) -> 302, Location: <destination>, Cache-Control: no-store. Counted.
 curl -i http://localhost:8080/r/d9knCE6
@@ -48,7 +54,8 @@ curl -I http://localhost:8080/r/d9knCE6
 # Details -> 200
 curl http://localhost:8080/api/v1/urls/d9knCE6
 # {"shortCode":"d9knCE6","shortUrl":"http://localhost:8080/r/d9knCE6","originalUrl":"https://example.com/docs?page=1#top",
-#  "createdAt":"2026-12-02T13:03:40.522842Z","lastAccessedAt":"2026-12-02T13:05:02.118230Z","totalRedirects":3,"status":"ACTIVE"}
+#  "createdAt":"2026-12-02T13:03:40.522842Z","expiresAt":null,"lastAccessedAt":"2026-12-02T13:05:02.118230Z",
+#  "totalRedirects":3,"status":"ACTIVE"}
 
 # Analytics -> 200 (UTC days, ascending, only days with redirects)
 curl http://localhost:8080/api/v1/urls/d9knCE6/analytics
@@ -58,6 +65,7 @@ curl http://localhost:8080/api/v1/urls/d9knCE6/analytics
 curl -i -H 'Content-Type: application/json' -d '{"originalUrl":"javascript:alert(1)"}' \
   http://localhost:8080/api/v1/urls     # 400
 curl -i http://localhost:8080/r/Zz9Zz9Z   # 404 (unknown); /r/bad is malformed -> 404
+# An expired link: GET and HEAD /r/{code} -> 410 (not counted); details and analytics -> 200, "status":"EXPIRED"
 ```
 
 ### Behaviour
@@ -67,6 +75,7 @@ curl -i http://localhost:8080/r/Zz9Zz9Z   # 404 (unknown); /r/bad is malformed -
 - **Counting:** each successful `GET /r/{code}` is one *recorded redirect decision*. It is not a confirmed visit or a unique visitor, and bots are included. HEAD, unknown codes and malformed codes are never counted. The total, the daily count (by UTC date) and `lastAccessedAt` are updated atomically in one SQL statement; `lastAccessedAt` never moves backwards; the total always equals the sum of the daily counts. If recording fails (for example a lock timeout), the redirect is **still returned**, the count is lost, and the internal counter `shortener.analytics.failures` is incremented. Metrics are not exposed over HTTP; only `/actuator/health` is.
 - **Errors:** RFC 9457 `application/problem+json`: 400 (invalid URL or JSON), 404 (unknown or malformed code), 405, 415, 503 (database unavailable, or no free code after 3 attempts), 500 (unexpected). Details never echo the submitted URL.
 - **Independent links:** each create returns a new link, even for a repeated destination.
+- **Expiry (FR-08):** `expiresAt` is optional. It must be an absolute ISO-8601 date-time **with an offset** (`Z` or `±hh:mm`) and later than the creation time; otherwise 400. There is no TTL input and no maximum horizon. It is normalized to UTC and truncated to microseconds. A link is expired when the current time is **at or after** `expiresAt`: GET and HEAD then return **410** and are not counted. Details and analytics stay available with `status: EXPIRED` and the full history. Links created before the V2 migration never expire.
 
 ## Test
 ```bash

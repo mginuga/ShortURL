@@ -5,7 +5,7 @@
 | Scenario | Tag | Status |
 |---|---|---|
 | A: Greenfield (MVP 1–3) | `v0.1-greenfield` → `fe7370a9` | Accepted (AI-027) |
-| B: Brownfield, link expiry (Flyway V2) | `v0.2-brownfield` (not created) | In progress on `feature/brownfield` |
+| B: Brownfield, link expiry (Flyway V2) | `v0.2-brownfield` (not created) | Implemented on `feature/brownfield`; awaiting review and acceptance |
 | C: Abuse controls | `v0.3-abuse-controls` | Not started |
 
 ## Scenario B — Brownfield enhancement: link expiry
@@ -70,4 +70,21 @@ Dependencies: none new. Flyway's Java API (already on the classpath) drives the 
 - **Deferred:** B09 (RowMapper).
 
 ### Execution record
-See AI-028 (assessment and refactor) and AI-029 (feature) in `docs/ai-development-log.md`.
+| Step | Commit | Evidence |
+|---|---|---|
+| B-T01 assessment and B-T02 refactor | `e29f447` (10:37:22) | 189 tests green; B11 confirmed against PostgreSQL (`QueryTimeoutException`, 57014). AI-028. |
+| B-T03 V2 and expiry; B-T04 assurance | feature commit (SHA in the PR and the exit report) | 230 tests green; V1 → V2 regression in an isolated database; 2 mutations detected. AI-029. |
+
+**Outcome:**
+- The V1 → V2 change is additive and backward compatible.
+- Pre-V2 links keep their data and never expire.
+- Expiry is one computed rule, evaluated at one decision instant shared with analytics.
+- Expired links return 410 for GET and HEAD and are never counted; their history stays readable.
+
+Details: `docs/validation-and-summary.md` § Scenario B.
+
+**Assumptions for human review** (AI-029):
+- additive `expiresAt` in the create and details responses;
+- 400 above the largest storable PostgreSQL timestamp;
+- an empty string is malformed;
+- lower-case `t`/`z` is accepted.
