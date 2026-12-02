@@ -2,7 +2,7 @@
 
 > **Where are we now?** A short handoff for the human, ChatGPT and Claude Code. Details live in the linked documents; this file does not repeat them. Updated at meaningful implementation and review checkpoints.
 
-**Last updated:** 2026-12-02 (AI-021)
+**Last updated:** 2026-12-02 (AI-022)
 
 ## Current position
 | Item | Value |
@@ -29,7 +29,7 @@
 | Gate | Status |
 |---|---|
 | `./mvnw verify`, Spotless, SpotBugs | Passing at MVP 1 |
-| Secret scan | Formalized as `scripts/secret-scan.sh` (gitleaks, staged content and history); run before each push |
+| Secret scan | **Done for all pushed content** (AI-022: every remote ref and commit, plus each branch's files, clean). `scripts/secret-scan.sh` runs before each push. |
 | JaCoCo ≥ 80% (`service`, `domain`, `validation`) | Not configured; enforced at final validation |
 | Trivy image scan, k6 workload, clean-checkout run | Final phase |
 | CI workflow | Not created |

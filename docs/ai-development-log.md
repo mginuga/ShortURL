@@ -352,3 +352,20 @@ Traceable record of AI contributions and human decisions (execution plan v0.4, �
 | Blockers / risks | No blockers. `gh` is not installed, so creating PRs from Claude Code needs `gh` (installing it requires human approval) or the human opens the PR manually. |
 | Git commit | The commit that adds this entry, on `feature/greenfield` |
 | Next action | ChatGPT reviews this commit in GitHub. The human provides the MVP 2 implementation prompt. |
+
+### AI-022 — Post-push secret scan of the published repository
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 06:45:38 – 06:45:45 CST (scan); recorded at about 06:47 |
+| Phase / task | Quality gate: close out secret scanning for everything pushed so far |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | "Complete outstanding secret scanning if you have not done yet." |
+| AI recommendation / contribution | The earlier pre-push scans covered the staged content and local history, but none had run against what GitHub actually holds after `7e2486f`. Scanned a fresh `--mirror` clone of `origin`, then deleted it. |
+| Human disposition | Pending |
+| Human decision rationale | Pending |
+| Artifacts created / modified | `docs/ai-development-log.md` (this entry), `docs/project-status.md` (secret-scan gate row) |
+| Validation evidence | Remote refs: `main` `e2b9564`, `feature/greenfield` `7e2486f`; 2 commits in total. <ul><li>(1) gitleaks v8.30.1 (digest-pinned) `git --log-opts="--all --full-history"` on the mirror: 2 commits, ~285 KB, **no leaks found**.</li><li>(2) `dir` scan of each branch's files: `main` 28 files and `feature/greenfield` 30 files, **no leaks found**.</li><li>(3) No `.env`, keys, credentials, `.idea/`, `target/` or `.log` path in any commit (only `.env.example`).</li><li>(4) The real local `.env` password appears in 0 commits (checked without printing it).</li><li>(5) No personal or machine identifiers in any commit's content.</li><li>(6) Every author and committer is the human's repository-local GitHub noreply identity.</li></ul> |
+| Rework | None |
+| Blockers / risks | None. Scope limit: gitleaks finds secrets; confidentiality of the prose was checked by the targeted greps above and by the per-file review in AI-020 and AI-021. The full-history confidentiality review before any public release remains open. |
+| Git commit | The commit that adds this entry, on `feature/greenfield` |
+| Next action | Wait for the MVP 2 implementation prompt |
