@@ -92,7 +92,7 @@ curl -s -i -H 'Content-Type: application/json' -H 'X-Forwarded-For: 203.0.113.7'
 # HTTP/1.1 429 and Retry-After: <seconds>. The spoofed X-Forwarded-For does not bypass the limit.
 curl -s -o /dev/null -w '%{http_code}\n' $B/r/$CODE   # 302: redirects are not rate-limited
 ```
-The earlier steps' attempts, including the 400s, count toward the same 60-second window. So the `429` starts as soon as 10 attempts have been used, often partway through the loop (from the 4th iteration in the verified run). Wait about 60 s and creation works again.
+The earlier steps' attempts, including the 400s, count toward the same 60-second window. So the `429` starts as soon as 10 attempts have been used, often partway through the loop (from the 4th or 5th iteration in the verified runs). Wait about 60 s and creation works again.
 
 Under Docker Desktop, every request from the host reaches the container from the same gateway address, so all local clients share one limit. This is expected; see the residual risks in `docs/requirements.md` §15.
 
