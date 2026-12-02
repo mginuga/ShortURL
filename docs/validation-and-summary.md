@@ -154,3 +154,105 @@ Scope: FR-01, FR-02, FR-03, FR-04, FR-05, FR-07 (`createdAt`), FR-09, FR-10. Out
 
 ### Not yet validated (planned)
 Analytics (FR-06, FR-14), link details, `lastAccessedAt`, 100-way concurrency (AC-03.4), DB-outage timing (AC-10.4), the privacy sentinel log test (NFR-04), JaCoCo, Trivy, k6, CI and a clean-checkout run. Smoke-test data is disposable and is **not** analytics history.
+
+## MVP 3 — Analytics and greenfield completion (Phase 3)
+Branch `feature/greenfield`, on top of `main` @ `2721529`. All evidence comes from runs on 2026-12-02 (CST machine clock). Timings are local measurements on one developer machine, not guarantees.
+
+### Automated suite (exit regression run)
+`./mvnw verify`, 07:24:05–07:25:14 (69 s): **187 tests, 0 failures, 0 errors, 0 skipped**. `spotless:check` clean; SpotBugs `BugInstance size is 0`; BUILD SUCCESS.
+
+| Class | Tests | Type |
+|---|---|---|
+| `AnalyticsIntegrationTests` (new) | 13 | Integration (Testcontainers PostgreSQL) |
+| `ResilienceIntegrationTests` (new) | 2 | Integration (real lock and real container pause) |
+| `PrivacyIntegrationTests` (new) | 1 | Integration (output capture) |
+| `OpenApiIntegrationTests` (new) | 2 | Integration |
+| `RedirectServiceTests` (10 → 13) | 13 | Unit |
+| `LinkApiIntegrationTests`, `WalkingSkeletonIntegrationTests` | 45 + 23 | Integration (unchanged) |
+| `UrlValidatorTests`, `AppPropertiesTests`, `DomainTests`, `LinkServiceTests` | 72 + 7 + 4 + 5 | Unit (unchanged) |
+
+The 166-test baseline is kept. `RedirectServiceTests` was rewritten for the new constructor. Its 10 MVP 2 cases (8 malformed codes, unknown, found) are preserved in substance: 8 malformed + unknown + GET recorded + HEAD + 2 failure-isolation cases. Totals: 101 unit and 86 integration.
+
+### AC → test matrix (MVP 3)
+| AC | Evidence |
+|---|---|
+| AC-06.1 new link = 0 | `AnalyticsIntegrationTests.newLinkHasZeroCountsNullLastAccessedAndActiveStatus` |
+| AC-06.2 N redirects = N | `eachGetRedirectIncrementsTotalDailyAndLastAccessed` (N = 3); smoke (3, then 4 after the restart) |
+| AC-06.3 404 / HEAD not counted | `headUnknownAndMalformedRequestsAreNeverCounted`; `RedirectServiceTests.headResolvesButNeverRecords`, `unknownCodeIsNotFoundAndNothingIsRecorded`. 410 arrives with brownfield. |
+| AC-06.4 100 concurrent = 100, failure counter 0 | `hundredConcurrentRedirectsAreAllCountedWithConsistentReadsAndNoFailures` (100 × 302, total 100, metric delta 0) |
+| AC-07.2 `lastAccessedAt` null until the first counted redirect | `newLinkHas…`; `headUnknownAndMalformed…` (still null after HEAD) |
+| AC-07.3 monotonic `lastAccessedAt` | `lastAccessedAtNeverMovesBackwards`: a write with an earlier timestamp does not move it back (`GREATEST`). This is a deterministic out-of-order test, not a timing race. |
+| AC-14.1 / AC-14.2 UTC day | `utcMidnightSplitsDailyCountsAndDaysAreAscending` (`23:59:59.999Z` and `00:00:00.000Z`, clock zone America/Chicago); `RedirectServiceTests.getRecordsOneRedirectWithUtcDateFromTheSameMicrosecondInstant` (clock zone UTC+14) |
+| AC-14.3 Σ daily = total | `utcMidnight…` and the concurrent reader in `hundredConcurrentRedirects…` (every read during the 100 redirects was consistent; 0 inconsistencies) |
+| AC-14.4 today = 100 | `hundredConcurrentRedirects…` |
+| AC-03.4 100 concurrent creates | `hundredConcurrentCreatesGiveHundredDistinctCodesAndRows` (100 distinct codes, 100 rows, each mapped to its own URL) |
+| Failure isolation (D-06, X-02, H-04) | `ResilienceIntegrationTests.analyticsTimeoutStillRedirects…`: a real `FOR UPDATE` lock from a second session → 302 in **2,024 ms** (2,045 ms in the targeted run); counts and `lastAccessedAt` unchanged; metric +1; counting resumes after release. Unit: timeout and unexpected exceptions are both isolated. |
+| AC-10.4 DB unavailable → 503 | `pausedDatabaseGives503ThenRecovers` (container **paused**, connections hang): redirect 503 in **5,019 ms**, create 503 in **5,017 ms**, health 503 `DOWN` in **5,043 ms**; first 302 **9 ms** after unpause. Smoke (database **stopped**): see below. |
+| NFR-04 privacy | `PrivacyIntegrationTests`: sentinel host, path and query flow through create, GET, HEAD, details, analytics, an analytics failure, 4 invalid-input 400s, a malformed-code 404, a 503 and a 500. None appear in the logs or the error bodies. The container log from the smoke run (299 lines) has 0 destination or host mentions. |
+| Details / analytics 404 | `unknownCodeDetailsAndAnalyticsReturn404Problem` (2); `malformedCodeDetailsAndAnalyticsReturn404WithoutLookup` (4, with no repository call) |
+| AC-11.1 OpenAPI | `OpenApiIntegrationTests`: all 4 paths and 5 operations, the documented 302, no `/actuator` paths; Swagger UI returns 200 |
+| AC-11.2 curl examples | `README.md` § API (one example per endpoint); `scripts/smoke.sh` runs them |
+| AC-04.1 persistence | Smoke: after an app container restart and a database container **recreate** (`--force-recreate`, named volume kept), links and analytics are intact |
+
+### Test effectiveness (temporary mutations, reverted)
+| Mutation | Test that failed | Then |
+|---|---|---|
+| Controller counts every method (HEAD counted) | `headUnknownAndMalformedRequestsAreNeverCounted` (`expected: 0L`) | Reverted; grep-verified |
+| Analytics failure log adds `e.getMessage()` | `PrivacyIntegrationTests` ("logs must not contain sentinel-host-q7x4.example") | Reverted; grep-verified |
+
+### Runtime: Compose `app` profile and `scripts/smoke.sh`
+The image `url-shortener:local` was built from the `Dockerfile` in 57 s. It uses Temurin 25 JDK/JRE Alpine, pinned by digest, and runs as the non-root `app` user. `docker compose --profile app up -d --wait` brought both containers to healthy. `scripts/smoke.sh` then ran 07:22:58–07:23:38 and exited 0:
+
+| Step | Result |
+|---|---|
+| Health | 200 `UP` |
+| Create, 3 × GET, 2 × HEAD | 201; 3 × 302 with the destination in `Location`; 2 × HEAD 302 |
+| Details / analytics | `totalRedirects` 3 (HEAD not counted), `lastAccessedAt` set, `status` `ACTIVE`; `daily` `[{2026-12-02, 3}]` |
+| Errors | unknown 404, malformed 404, invalid URL 400 |
+| App container restart | redirect 302; total 4 |
+| Database container recreated (volume kept) | total 4; analytics unchanged |
+| Database **stopped** | redirect 503 in **2,169 ms**, details 503 in **2,100 ms**, health 503 in **2,101 ms** |
+| Database started again | first 302 after **115 ms**; health 200; final total 5 |
+
+The `pgdata` volume still exists after the run. The stack was stopped, not removed.
+
+**Outage timing against the 5 s local target (AC-10.4).**
+- A stopped database (connections refused) answers in about 2.1 s, the Hikari connection timeout.
+- A paused database (connections hang) answers in about 5.0 s, the pgJDBC `socketTimeout`. Across two runs it took 5,017–5,049 ms, **marginally above the 5 s target**.
+
+AC-10.4 defines a target to measure and record, not a guarantee, so this is a finding for the human to judge, not a hidden failure.
+
+### Quality gates at MVP 3 exit
+| Gate | Result |
+|---|---|
+| `./mvnw verify` | Pass (187 tests) |
+| Spotless | Pass |
+| SpotBugs | Pass (0 findings; no new suppression) |
+| Secret scan | Pass: staged content (69 files) and full history (4 commits), no leaks, 10:06 |
+| Actuator exposure | Health only. Metrics are verified through the in-process `MeterRegistry`. |
+| JaCoCo, Trivy, k6, CI, clean-checkout run | **Not run**: final validation phase |
+
+### Manual acceptance suite (human, about 10 critical scenarios)
+Run these against the Compose stack (README Option A). The human records the result; Claude Code does not mark them as passed.
+
+| # | Scenario | Expected |
+|---|---|---|
+| M-01 | Create a link for an `https` URL | 201, relative `Location`, `shortUrl` built from `APP_BASE_URL` |
+| M-02 | Open `shortUrl` in a browser | Lands on the destination |
+| M-03 | `curl -I` the short URL, then check the details | 302; `totalRedirects` unchanged |
+| M-04 | Redirect 3 times, then fetch the analytics | Total +3; today's UTC count +3; total = Σ daily |
+| M-05 | Create `javascript:alert(1)`, a URL with user info, and one with a trailing space | 400 problem+json; the URL is not echoed |
+| M-06 | Unknown and malformed codes on `/r/`, details and analytics | 404 problem+json |
+| M-07 | Swagger UI | All endpoints listed; try-it-out create works |
+| M-08 | Restart the app container | Links and counts are kept |
+| M-09 | Stop PostgreSQL, call redirect and health, then start it again | 503 problem+json and health `DOWN`; recovers without an app restart |
+| M-10 | Inspect `docker compose logs app` | No destination URLs or hosts; only codes, events and categories |
+
+### Not yet validated (planned)
+- JaCoCo ≥ 80%
+- Trivy image scan
+- k6 workload
+- the CI workflow
+- a clean-checkout run
+- the full-history confidentiality review
+- brownfield expiry (410, AC-06.3 for 410, AC-11.3)

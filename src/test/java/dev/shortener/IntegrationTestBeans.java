@@ -1,7 +1,6 @@
 package dev.shortener;
 
 import dev.shortener.domain.SecureRandomShortCodeGenerator;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -17,8 +16,8 @@ public class IntegrationTestBeans {
 
   @Bean
   @Primary
-  Clock fixedClock() {
-    return Clock.fixed(NOW, ZoneId.of("America/Chicago"));
+  MutableClock testClock() {
+    return new MutableClock(NOW, ZoneId.of("America/Chicago"));
   }
 
   @Bean

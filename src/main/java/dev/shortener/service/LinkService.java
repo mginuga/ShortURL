@@ -1,6 +1,10 @@
 package dev.shortener.service;
 
 import dev.shortener.domain.Link;
+import dev.shortener.domain.LinkAnalytics;
+import dev.shortener.domain.LinkDetails;
+import dev.shortener.domain.LinkNotFoundException;
+import dev.shortener.domain.ShortCode;
 import dev.shortener.domain.ShortCodeExhaustedException;
 import dev.shortener.domain.ShortCodeGenerator;
 import dev.shortener.persistence.LinkRepository;
@@ -57,5 +61,23 @@ public class LinkService {
     }
     log.warn("event=short_code_exhausted attempts={}", MAX_ATTEMPTS);
     throw new ShortCodeExhaustedException(MAX_ATTEMPTS);
+  }
+
+  /** Link details with totals (FR-06, FR-07). Malformed codes are rejected without a lookup. */
+  public LinkDetails details(String shortCode) {
+    requireWellFormed(shortCode);
+    return repository.findDetails(shortCode).orElseThrow(LinkNotFoundException::new);
+  }
+
+  /** Total and per-UTC-day counts from one consistent read (FR-06, FR-14). */
+  public LinkAnalytics analytics(String shortCode) {
+    requireWellFormed(shortCode);
+    return repository.findAnalytics(shortCode).orElseThrow(LinkNotFoundException::new);
+  }
+
+  private static void requireWellFormed(String shortCode) {
+    if (!ShortCode.isWellFormed(shortCode)) {
+      throw new LinkNotFoundException();
+    }
   }
 }
