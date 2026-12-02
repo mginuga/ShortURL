@@ -333,6 +333,8 @@ New tests, 43 in total: `ExpiryIntegrationTests` 17, `ExpiryParserTests` 16, `Li
 | B11 / FV-04 | `ResilienceIntegrationTests.realStatementTimeoutTranslatesToQueryTimeoutExceptionAndTimeoutCategory`: `QueryTimeoutException`, SQLSTATE 57014, `category=timeout` |
 
 ### V1 → V2 migration evidence (isolated database)
+*Qualification (BR-04): this test drives the real service and repository SQL on the migrated database, not an HTTP server connected to it. The HTTP behaviour on a migrated database is shown by the BR-02 Compose runtime check (below).*
+
 `MigrationRegressionTests` creates a throwaway database per test in the shared container and drops it afterwards. Flyway is applied with an exact target. The test:
 1. Migrates to V1 only, and inserts an unvisited link plus a visited non-ASCII link (µs timestamps, total 5, daily rows `{11-03: 2, 11-04: 3}`).
 2. Migrates to V2: applied versions are `[1, 2]`.
@@ -349,3 +351,17 @@ New tests, 43 in total: `ExpiryIntegrationTests` 17, `ExpiryParserTests` 16, `Li
 
 ### Quality gates
 `./mvnw verify` pass (230); Spotless pass; SpotBugs 0 (no new suppression); secret scan before each push (AI-028, AI-029). The runtime smoke and Compose stack were **not re-run** in Scenario B. FV-02 (smoke hardening) and the outstanding final gates remain open.
+
+### Scenario B — independent assurance follow-up (BR-01 to BR-04)
+ChatGPT reviewed the committed code and evidence: **conditional PASS**, with no major architectural or migration defects. It did not execute the tests. The four findings were addressed with this evidence:
+
+| Finding | Change | Evidence |
+|---|---|---|
+| BR-01 PostgreSQL timestamp range | No code change. The bound in `ExpiryParser` is verified to be the real limit. | `ExpiryIntegrationTests.extremeStorableExpiryRoundTripsThroughPostgres`: `9999-12-31T23:59:59.999999Z`, `+10000-01-01T00:00:00Z` and `+294276-12-31T23:59:59.999999Z` are stored and read back **exactly** through pgJDBC and the API, and stay ACTIVE (302). `unstorableExpiryIsASanitized400`: `+294277-01-01T00:00:00Z` and `+999999999-…` give 400 with no echo and nothing stored. `postgresRejectsTheFirstInstantPastTheParserBound`: PostgreSQL itself accepts `294276-12-31 23:59:59.999999+00` and rejects `294277-01-01` as out of range. No business horizon was added. |
+| BR-02 V2 runtime | `scripts/smoke-expiry.sh` (new; exits non-zero on any mismatch; never deletes data) | Run 10:56:10–10:57:04, exit 0, on the **existing** `pgdata` volume. Before: Flyway `1`, 5 links, 1 daily-stat row. The app log shows `Current version … 1` → `Successfully applied 1 migration … now at version v2`. After: Flyway `1,2`; link and stat checksums unchanged; all pre-existing `expires_at` null. A pre-existing link: ACTIVE, `expiresAt` null, GET 302 and HEAD 302, total 0 → 1. Create without expiry: 201, null, 302. Create with an expiry 5 s ahead in the `-06:00` offset: returned normalized to UTC; 302 GET and HEAD before expiry; after expiry GET 410, HEAD 410 (`application/problem+json`); details and analytics `EXPIRED`, total 1, daily count 1. A missing offset and a past expiry both gave 400. The volume was kept; the container log (32 lines) has 0 destination mentions. |
+| BR-03 decision instant | `RedirectService` takes the instant **immediately after** a successful lookup; it serves expiry, `lastAccessedAt` and the UTC day | `RedirectServiceTests.linkThatExpiresDuringTheLookupIsGoneAndNotCounted` (the clock passes expiry inside the mocked lookup → 410, nothing recorded) and `analyticsUseTheInstantTakenAfterTheLookup` (recorded with the post-lookup instant and its UTC day). **Both failed on the previous order** (2 failures, 10:53) and pass after the fix. |
+| BR-04 migration qualification | Docs | See below |
+
+**Qualification of the migration evidence (BR-04).** `MigrationRegressionTests` exercises the **real `RedirectService` and `LinkRepository` SQL** against a database migrated from V1 to V2. It does **not** run an HTTP server connected to that migrated database. The HTTP behaviour on a migrated database is shown by the BR-02 runtime check, which used the real Compose volume and the containerized app.
+
+**Regression:** `./mvnw verify` 10:57:13–10:58:39: **238 tests**, 0 failures/errors/skipped. The 230 earlier tests are kept unchanged; 8 are new (BR-03 2, BR-01 6). Spotless clean; SpotBugs 0.

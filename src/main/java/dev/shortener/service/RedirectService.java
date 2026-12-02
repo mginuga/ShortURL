@@ -53,10 +53,10 @@ public class RedirectService {
    * redirect. Unknown and malformed codes throw before anything is recorded (AC-06.3).
    */
   public Link redirect(String shortCode, boolean count) {
-    // One decision instant per redirect (B01, D-07): the expiry check, the analytics timestamp and
-    // the UTC day all use it.
-    Instant decisionInstant = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     Link link = resolve(shortCode);
+    // One decision instant per redirect (B01), taken immediately after the lookup succeeds (BR-03):
+    // the expiry check, lastAccessedAt and the UTC day all use it (D-07, D-27).
+    Instant decisionInstant = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     // Expired GET and HEAD both return 410 and are never counted (AC-08.3, AC-08.4, B10).
     if (LinkStatus.at(link.expiresAt(), decisionInstant) == LinkStatus.EXPIRED) {
       throw new LinkExpiredException();

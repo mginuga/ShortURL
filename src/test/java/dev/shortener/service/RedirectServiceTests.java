@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import dev.shortener.MutableClock;
 import dev.shortener.domain.Link;
 import dev.shortener.domain.LinkExpiredException;
 import dev.shortener.domain.LinkNotFoundException;
@@ -138,6 +139,45 @@ class RedirectServiceTests {
     assertThatThrownBy(() -> service.redirect("Abc1234", count))
         .isInstanceOf(LinkExpiredException.class);
     verify(repository, never()).recordRedirect(anyLong(), any(), any());
+  }
+
+  /**
+   * BR-03 (ChatGPT review): the decision instant is taken after the lookup succeeds. A link that
+   * expires while the lookup is in flight is therefore 410 and not counted, rather than redirected
+   * on a stale instant from before the lookup.
+   */
+  @Test
+  void linkThatExpiresDuringTheLookupIsGoneAndNotCounted() {
+    Instant expiry = Instant.parse("2026-12-02T12:00:00Z");
+    MutableClock clock = new MutableClock(expiry.minusNanos(1_000), ZoneId.of("UTC"));
+    Link link = new Link(42L, "Abc1234", "https://example.com/", Instant.EPOCH, expiry);
+    when(repository.findByShortCode("Abc1234"))
+        .thenAnswer(invocation -> {
+          clock.set(expiry); // time passes while the database answers
+          return Optional.of(link);
+        });
+    RedirectService lookupSensitive = new RedirectService(repository, clock, meters);
+
+    assertThatThrownBy(() -> lookupSensitive.redirect("Abc1234", true))
+        .isInstanceOf(LinkExpiredException.class);
+    verify(repository, never()).recordRedirect(anyLong(), any(), any());
+  }
+
+  /** BR-03: the instant recorded is the one taken after the lookup, not before it. */
+  @Test
+  void analyticsUseTheInstantTakenAfterTheLookup() {
+    Instant before = Instant.parse("2026-12-02T23:59:59.999999Z");
+    Instant after = Instant.parse("2026-12-03T00:00:00.000001Z");
+    MutableClock clock = new MutableClock(before, ZoneId.of("UTC"));
+    when(repository.findByShortCode("Abc1234"))
+        .thenAnswer(invocation -> {
+          clock.set(after);
+          return Optional.of(LINK);
+        });
+
+    new RedirectService(repository, clock, meters).redirect("Abc1234", true);
+
+    verify(repository).recordRedirect(42L, after, LocalDate.parse("2026-12-03"));
   }
 
   private double failures() {

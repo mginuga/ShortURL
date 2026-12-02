@@ -2,7 +2,7 @@
 
 > **Where are we now?** A short handoff for the human, ChatGPT and Claude Code. Details live in the linked documents; this file does not repeat them. Updated at meaningful implementation and review checkpoints.
 
-**Last updated:** 2026-12-02 (AI-029)
+**Last updated:** 2026-12-02 (AI-030)
 
 ## Current position
 | Item | Value |
@@ -21,13 +21,13 @@
 - MVP 2 (AI-024, PR #1).
 - MVP 3 (AI-026, PR #2).
 - Greenfield acceptance and tag (AI-027).
-- Scenario B: assessment and refactor (AI-028), V2 and expiry (AI-029). 230 tests green.
+- Scenario B: assessment and refactor (AI-028), V2 and expiry (AI-029), assurance follow-up BR-01 to BR-04 (AI-030). 238 tests green.
 
 Evidence: `docs/validation-and-summary.md`.
 
 ## Next actions
-1. ChatGPT AI-DLC review of the Scenario B PR (refactor and feature commits).
-2. Human acceptance, including the AI-029 assumptions; then the merge and the `v0.2-brownfield` decision.
+1. Human acceptance of Scenario B, including the BR follow-up (AI-030) and the AI-029 assumptions; ChatGPT may re-check the follow-up commit.
+2. Merge and `v0.2-brownfield` decisions (human).
 3. Scenario C only when separately instructed.
 
 ## Outstanding final-validation gates
@@ -40,7 +40,7 @@ Evidence: `docs/validation-and-summary.md`.
 | FV-02 `scripts/smoke.sh` fails (non-zero exit) on a wrong status or count | Open |
 | FV-03 bounded HTTP timeouts and reader-thread cleanup in the concurrency tests | **Closed** (AI-028) |
 | FV-04 verify the real PostgreSQL timeout exception translation | **Closed** (AI-028: `QueryTimeoutException`, 57014) |
-| Compose runtime smoke on V2 (first start migrates the local volume) | Not run in Scenario B |
+| Compose runtime check on V2 | **Done** (BR-02, `scripts/smoke-expiry.sh`; the local volume migrated from V1 to V2 with data unchanged) |
 
 ## Accepted limitations and risks
 - HD-01: `Location` headers up to about 18 KB.
@@ -57,10 +57,10 @@ Evidence: `docs/validation-and-summary.md`.
 | MVP 2 `81f4111` | ChatGPT | No blocking defects (AI-025) |
 | MVP 3 `39ab204` | ChatGPT AI-DLC (AV-01 to AV-06) | PASS with documented limitations; tests not independently executed; recorded after the merge (AI-027) |
 | Brownfield assessment | ChatGPT | Agreed, subject to the human scope (AI-028) |
-| Scenario B commits | ChatGPT AI-DLC | **Pending** |
+| Scenario B `e29f447`, `2f944eb` | ChatGPT AI-DLC | Conditional PASS; BR-01 to BR-04 addressed (AI-030); tests not independently executed |
 
 ## Human decisions pending
-- AI-027, AI-028 and AI-029 dispositions; the AI-029 assumptions.
+- AI-027 to AI-030 dispositions; the AI-029 assumptions.
 - Scenario B acceptance, merge and `v0.2-brownfield` tag.
 
 ## References

@@ -83,6 +83,8 @@ Dependencies: none new. Flyway's Java API (already on the classpath) drives the 
 
 Details: `docs/validation-and-summary.md` § Scenario B.
 
+**Independent assurance follow-up (AI-030):** ChatGPT gave a conditional PASS. BR-01: the PostgreSQL bound was verified in the real database. BR-02: the Compose runtime check migrated the real volume from V1 to V2 with its data unchanged, and the expiry lifecycle passed at runtime. BR-03: the decision instant is now taken after a successful lookup. BR-04: the migration test is qualified as service- and repository-level, complemented by the BR-02 runtime evidence.
+
 **Assumptions for human review** (AI-029):
 - additive `expiresAt` in the create and details responses;
 - 400 above the largest storable PostgreSQL timestamp;

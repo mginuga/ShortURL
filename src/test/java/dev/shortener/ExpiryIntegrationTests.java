@@ -110,6 +110,62 @@ class ExpiryIntegrationTests extends IntegrationTest {
     assertThat(jdbc.sql("SELECT count(*) FROM short_link").query(Integer.class).single()).isZero();
   }
 
+  /**
+   * BR-01 (ChatGPT review): extreme but storable expiries round-trip exactly through pgJDBC and
+   * real PostgreSQL, including 5- and 6-digit years up to the documented {@code timestamptz}
+   * maximum. They stay ACTIVE and redirect. No business horizon applies.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "9999-12-31T23:59:59.999999Z",
+        "+10000-01-01T00:00:00Z",
+        "+294276-12-31T23:59:59.999999Z" // PostgreSQL's largest timestamptz
+      })
+  void extremeStorableExpiryRoundTripsThroughPostgres(String expiresAt) throws Exception {
+    JsonNode body = created(postJson(body(URL, expiresAt)));
+    String code = body.get("shortCode").asString();
+
+    assertThat(body.get("expiresAt").asString()).isEqualTo(expiresAt);
+    assertThat(getJson("/api/v1/urls/" + code).get("expiresAt").asString()).isEqualTo(expiresAt);
+    String stored =
+        jdbc.sql(
+                "SELECT to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US')"
+                    + " FROM short_link WHERE short_code = :c")
+            .param("c", code)
+            .query(String.class)
+            .single();
+    System.out.println("EVIDENCE BR-01 stored=" + stored + " submitted=" + expiresAt);
+    assertThat(Instant.parse(stored.replaceFirst("^(\\d{5,})", "+$1") + "Z"))
+        .isEqualTo(Instant.parse(expiresAt));
+    assertThat(httpGet("/r/" + code).statusCode()).isEqualTo(302);
+    assertThat(getJson("/api/v1/urls/" + code).get("status").asString()).isEqualTo("ACTIVE");
+  }
+
+  /** BR-01: one microsecond past the storable maximum, and the JDK maximum, are sanitized 400s. */
+  @ParameterizedTest
+  @ValueSource(strings = {"+294277-01-01T00:00:00Z", "+999999999-12-31T23:59:59Z"})
+  void unstorableExpiryIsASanitized400(String expiresAt) throws Exception {
+    HttpResponse<String> response = postJson(body(URL, expiresAt));
+    assertThat(response.statusCode()).isEqualTo(400);
+    assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+    assertThat(response.body()).doesNotContain(expiresAt).contains("supported timestamp range");
+    assertThat(jdbc.sql("SELECT count(*) FROM short_link").query(Integer.class).single()).isZero();
+  }
+
+  /** BR-01: the bound in ExpiryParser is the real PostgreSQL limit, verified in the database. */
+  @Test
+  void postgresRejectsTheFirstInstantPastTheParserBound() {
+    assertThat(
+            jdbc.sql("SELECT TIMESTAMPTZ '294276-12-31 23:59:59.999999+00' IS NOT NULL")
+                .query(Boolean.class)
+                .single())
+        .isTrue();
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            jdbc.sql("SELECT TIMESTAMPTZ '294277-01-01 00:00:00+00'").query(String.class).single())
+        .hasMessageContaining("out of range");
+  }
+
   @Test
   void nonStringExpiryIsA400Problem() throws Exception {
     HttpResponse<String> response =
