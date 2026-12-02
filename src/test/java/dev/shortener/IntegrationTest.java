@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,7 +35,14 @@ abstract class IntegrationTest {
   static final String BASE_URL = "https://short.example";
 
   /** Never follows redirects (default policy is NEVER), so 302 responses can be inspected. */
-  static final HttpClient HTTP = HttpClient.newHttpClient();
+  static final HttpClient HTTP =
+      HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+  /**
+   * Upper bound for any single test request (B07), so a hung server fails the test instead of
+   * hanging the build. Generous: the slowest legitimate request (paused database) takes about 5 s.
+   */
+  static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
   /** Real repository wrapped in a spy: verifies calls and injects database failures. */
   @MockitoSpyBean LinkRepository linkRepository;
@@ -61,7 +69,8 @@ abstract class IntegrationTest {
   }
 
   HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
-    return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    return HTTP.send(
+        request.timeout(REQUEST_TIMEOUT).build(), HttpResponse.BodyHandlers.ofString());
   }
 
   HttpResponse<String> postJson(String body) throws Exception {

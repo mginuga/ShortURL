@@ -1,7 +1,9 @@
 package dev.shortener.service;
 
 import dev.shortener.domain.Link;
+import dev.shortener.domain.LinkExpiredException;
 import dev.shortener.domain.LinkNotFoundException;
+import dev.shortener.domain.LinkStatus;
 import dev.shortener.domain.ShortCode;
 import dev.shortener.persistence.LinkRepository;
 import io.micrometer.core.instrument.Counter;
@@ -52,23 +54,29 @@ public class RedirectService {
    */
   public Link redirect(String shortCode, boolean count) {
     Link link = resolve(shortCode);
+    // One decision instant per redirect (B01), taken immediately after the lookup succeeds (BR-03):
+    // the expiry check, lastAccessedAt and the UTC day all use it (D-07, D-27).
+    Instant decisionInstant = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+    // Expired GET and HEAD both return 410 and are never counted (AC-08.3, AC-08.4, B10).
+    if (LinkStatus.at(link.expiresAt(), decisionInstant) == LinkStatus.EXPIRED) {
+      throw new LinkExpiredException();
+    }
     if (count) {
-      recordSafely(link);
+      recordSafely(link, decisionInstant);
     }
     return link;
   }
 
   /** Returns the link, or throws {@link LinkNotFoundException} for unknown or malformed codes. */
-  public Link resolve(String shortCode) {
+  private Link resolve(String shortCode) {
     if (!ShortCode.isWellFormed(shortCode)) {
       throw new LinkNotFoundException(); // no database lookup (D-21, AC-02.2)
     }
     return repository.findByShortCode(shortCode).orElseThrow(LinkNotFoundException::new);
   }
 
-  private void recordSafely(Link link) {
-    // One instant for both the timestamp and the UTC day (D-07, D-27).
-    Instant accessedAt = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+  private void recordSafely(Link link, Instant accessedAt) {
+    // The same instant gives the timestamp and the UTC day (D-07, D-27).
     try {
       repository.recordRedirect(
           link.id(), accessedAt, LocalDate.ofInstant(accessedAt, ZoneOffset.UTC));

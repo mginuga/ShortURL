@@ -48,6 +48,6 @@ class DomainTests {
   }
 
   private static Link link(String url) {
-    return new Link(1L, "Abc1234", url, Instant.EPOCH);
+    return new Link(1L, "Abc1234", url, Instant.EPOCH, null);
   }
 }

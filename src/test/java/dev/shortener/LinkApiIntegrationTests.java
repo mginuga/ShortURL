@@ -212,7 +212,7 @@ class LinkApiIntegrationTests extends IntegrationTest {
     HttpResponse<String> response = postJson(body("https://example.com/never-stored"));
 
     assertProblem(response, 503);
-    verify(linkRepository, times(1 + 3)).insertIfCodeFree(anyString(), anyString(), any());
+    verify(linkRepository, times(1 + 3)).insertIfCodeFree(anyString(), anyString(), any(), any());
     assertThat(jdbc.sql("SELECT count(*) FROM short_link").query(Integer.class).single())
         .isEqualTo(1);
     assertThat(rowFor("Taken01")).isEqualTo(before);
@@ -265,7 +265,7 @@ class LinkApiIntegrationTests extends IntegrationTest {
         .doesNotContain("bücher")
         .doesNotContain("alert")
         .doesNotContain("example.com");
-    verify(linkRepository, never()).insertIfCodeFree(anyString(), anyString(), any());
+    verify(linkRepository, never()).insertIfCodeFree(anyString(), anyString(), any(), any());
   }
 
   @Test
@@ -370,7 +370,7 @@ class LinkApiIntegrationTests extends IntegrationTest {
   void databaseUnavailableDuringCreateReturns503() throws Exception {
     doThrow(new CannotGetJdbcConnectionException("secret-internal-detail"))
         .when(linkRepository)
-        .insertIfCodeFree(anyString(), anyString(), any());
+        .insertIfCodeFree(anyString(), anyString(), any(), any());
 
     HttpResponse<String> response = postJson(body("https://example.com/secret-path"));
 

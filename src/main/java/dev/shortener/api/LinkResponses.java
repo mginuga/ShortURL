@@ -11,12 +11,16 @@ public final class LinkResponses {
 
   private LinkResponses() {}
 
-  /** {@code GET /api/v1/urls/{shortCode}}. {@code lastAccessedAt} is null until a redirect. */
+  /**
+   * {@code GET /api/v1/urls/{shortCode}}. {@code expiresAt} is null when the link never expires;
+   * {@code lastAccessedAt} is null until a counted redirect.
+   */
   public record Details(
       String shortCode,
       String shortUrl,
       String originalUrl,
       Instant createdAt,
+      @Nullable Instant expiresAt,
       @Nullable Instant lastAccessedAt,
       long totalRedirects,
       LinkStatus status) {}

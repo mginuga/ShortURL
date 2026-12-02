@@ -1,6 +1,7 @@
 package dev.shortener;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import dev.shortener.service.RedirectService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -9,9 +10,16 @@ import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.QueryTimeoutException;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 
@@ -42,15 +50,7 @@ class ResilienceIntegrationTests extends IntegrationTest {
 
     HttpResponse<String> response;
     Duration elapsed;
-    try (Connection locker =
-        DriverManager.getConnection(
-            postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
-      locker.setAutoCommit(false);
-      try (PreparedStatement lock =
-          locker.prepareStatement("SELECT id FROM short_link WHERE id = ? FOR UPDATE")) {
-        lock.setLong(1, id);
-        lock.executeQuery();
-      }
+    try (Connection locker = lockRow(id)) {
       long start = System.nanoTime();
       response = httpGet("/r/" + code);
       elapsed = Duration.ofNanos(System.nanoTime() - start);
@@ -75,6 +75,58 @@ class ResilienceIntegrationTests extends IntegrationTest {
     // Once the lock is gone, counting resumes.
     assertThat(httpGet("/r/" + code).statusCode()).isEqualTo(302);
     assertThat(getJson("/api/v1/urls/" + code).get("totalRedirects").asLong()).isEqualTo(1);
+  }
+
+  /**
+   * B11 / FV-04: the real translation, not a mock. When PostgreSQL cancels the analytics statement
+   * (SQLSTATE 57014, {@code statement_timeout}), Spring raises {@link QueryTimeoutException}. The
+   * redirect path therefore logs the sanitized category {@code timeout}, and the same exception on
+   * a read path maps to 503 (D-29).
+   */
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void realStatementTimeoutTranslatesToQueryTimeoutExceptionAndTimeoutCategory(
+      CapturedOutput output) throws Exception {
+    String code = createLink("https://example.com/timeout-translation");
+    long id =
+        jdbc.sql("SELECT id FROM short_link WHERE short_code = :c")
+            .param("c", code)
+            .query(Long.class)
+            .single();
+
+    Throwable thrown;
+    try (Connection locker = lockRow(id)) {
+      thrown =
+          catchThrowable(
+              () -> linkRepository.recordRedirect(id, Instant.EPOCH, LocalDate.of(2026, 12, 2)));
+      assertThat(httpGet("/r/" + code).statusCode()).isEqualTo(302);
+      locker.rollback();
+    }
+
+    System.out.println(
+        "EVIDENCE timeout translation: "
+            + thrown.getClass().getName()
+            + " sqlState="
+            + (thrown.getCause() instanceof SQLException sql ? sql.getSQLState() : "n/a"));
+    assertThat(thrown).isInstanceOf(QueryTimeoutException.class);
+    assertThat(thrown.getCause()).isInstanceOf(SQLException.class);
+    assertThat(((SQLException) thrown.getCause()).getSQLState()).isEqualTo("57014");
+    assertThat(output.getAll())
+        .contains("event=analytics_failed shortCode=" + code + " category=timeout");
+  }
+
+  /** Holds {@code SELECT … FOR UPDATE} on the link row in a second session until rollback. */
+  private Connection lockRow(long id) throws SQLException {
+    Connection locker =
+        DriverManager.getConnection(
+            postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+    locker.setAutoCommit(false);
+    try (PreparedStatement lock =
+        locker.prepareStatement("SELECT id FROM short_link WHERE id = ? FOR UPDATE")) {
+      lock.setLong(1, id);
+      lock.executeQuery();
+    }
+    return locker;
   }
 
   /**
@@ -147,7 +199,7 @@ class ResilienceIntegrationTests extends IntegrationTest {
 
   private Timed timed(HttpRequest.Builder request) throws Exception {
     long start = System.nanoTime();
-    HttpResponse<String> response = send(request.timeout(Duration.ofSeconds(30)));
+    HttpResponse<String> response = send(request);
     return new Timed(
         response.statusCode(),
         Duration.ofNanos(System.nanoTime() - start).toMillis(),

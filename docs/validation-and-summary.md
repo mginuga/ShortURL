@@ -256,3 +256,112 @@ Run these against the Compose stack (README Option A). The human records the res
 - a clean-checkout run
 - the full-history confidentiality review
 - brownfield expiry (410, AC-06.3 for 410, AC-11.3)
+
+## Greenfield acceptance (`v0.1-greenfield`)
+| Item | Evidence |
+|---|---|
+| Accepted commit | `39ab204` (MVP 3), merged to `main` by the human via PR #2 as `fe7370a9` at 10:11:17 CST. The merge tree is identical to `39ab204` (`2f2f7aa…`). |
+| Tag | `v0.1-greenfield` (annotated, object `1a0ef36d`) → commit `fe7370a9c0f13c0e679241e384428753f225eeb0`, pushed to `origin` |
+| Independent review | ChatGPT AI-DLC review: **PASS with documented limitations**. AV-01, AV-02 and AV-03 PASS; AV-04 PASS with limitations; AV-05 PASS with qualifications (source and evidence reviewed, **tests not independently executed**). No blocking defects. Recorded after the merge (AI-027). |
+| Human decisions | HD-03: paused-DB 503 at 5,011–5,049 ms accepted as a documented limitation; timeouts unchanged. HD-04: unauthenticated Swagger UI and OpenAPI accepted for the local prototype. HD-05: deterministic AC-07.3 evidence accepted. |
+| Manual acceptance suite M-01 to M-10 | No results recorded in the repository. The human accepted MVP 3 on the exit report and the independent review. |
+
+### PR #2 acceptance checklist (recorded retrospectively)
+`gh` is not installed, so the PR body could not be updated. This is the equivalent record:
+
+| Check | Status | Evidence |
+|---|---|---|
+| Scope limited to approved MVP 3 (no expiry, no V2, no abuse controls) | Done | AI-026 artifacts; V1 is the only migration |
+| `./mvnw verify` green | Done | 187 tests, 0 failures (MVP 3 § Automated suite) |
+| Critical AC tests green | Done | MVP 3 AC → test matrix |
+| Spotless / SpotBugs | Done | Clean / 0 findings |
+| Secret scan (staged and history) | Done | No leaks (10:06, re-run before the commit) |
+| Confidentiality inspection of staged files | Done | AI-026 |
+| Docs and AI log updated | Done | AI-025, AI-026 |
+| Independent review | Done, **after the merge** | AI-027 |
+| Human acceptance | Done | AI-027 (HD-03 to HD-05) |
+| Merge by the human | Done | `fe7370a9` |
+| Tag after acceptance | Done | `v0.1-greenfield` → `fe7370a9` |
+
+### Final-validation follow-ups (added at greenfield closure)
+| ID | Follow-up |
+|---|---|
+| FV-01 | Repeat the 100-concurrent-redirect test, as a repeated run, at final validation. |
+| FV-02 | Harden `scripts/smoke.sh` so an incorrect HTTP status or count gives a non-zero exit. Today it prints values for a human to compare. |
+| FV-03 | Add bounded HTTP request timeouts and reliable reader-thread cleanup (`finally`) to the concurrency tests. |
+| FV-04 | Verify the actual PostgreSQL timeout exception translation: which Spring exception a real `statement_timeout` cancellation produces (and so the logged category), beyond the mocked `QueryTimeoutException`. |
+
+These are in addition to the existing final gates, which stay open: JaCoCo ≥ 80%, Trivy, k6, CI, a clean-checkout run, and the full-history confidentiality review before any public release.
+
+## Scenario B — Brownfield: link expiry (Flyway V2)
+Branch `feature/brownfield`: refactor commit `e29f447`, then the feature commit. Runs on 2026-12-02 (CST machine clock).
+
+### Automated suite
+| Checkpoint | Run | Result |
+|---|---|---|
+| Refactor (no behaviour change) | `./mvnw verify` 10:35:42–10:36:54 | **189 tests**, 0 failures/errors/skipped; Spotless clean; SpotBugs 0 |
+| Feature (final regression) | `./mvnw verify` 10:44:28–10:45:45 | **230 tests**, 0 failures/errors/skipped; Spotless clean; SpotBugs 0 |
+
+New tests, 43 in total: `ExpiryIntegrationTests` 17, `ExpiryParserTests` 16, `LinkStatusTests` 4, `MigrationRegressionTests` 2, `ResilienceIntegrationTests` +1, `RedirectServiceTests` +3. Totals: 124 unit and 106 integration.
+
+**Baseline test changes (all documented, none weakened):**
+- Mechanical signature updates: `Link` gained `expiresAt`, `create` gained `expiresAt`, `insertIfCodeFree` gained a 4th matcher. These are in `LinkServiceTests`, `DomainTests`, `RedirectServiceTests` and `LinkApiIntegrationTests`.
+- `WalkingSkeletonIntegrationTests`, two version-specific assertions updated:
+  - applied versions `[1]` → `[1, 2]`;
+  - "expiry not yet present" → "V2 adds nullable `timestamptz` `expires_at`".
+
+  The V1-only evidence moved to `MigrationRegressionTests.isolatedDatabaseCanBeMigratedToExactlyV1`.
+- Structural reliability changes (B07): reader cleanup, bounded waits, the shared lock helper.
+
+### AC → test matrix (Scenario B)
+| AC / finding | Evidence |
+|---|---|
+| AC-08.1 optional, offset required, no TTL | `ExpiryIntegrationTests.omittedAndNullExpiryKeepTheGreenfieldBehaviour`, `nonUtcOffsetIsNormalizedToUtcInTheResponseAndTheDatabase`, `invalidExpiryIsA400ProblemAndNothingIsStored` (no offset, garbage, empty, `P30D`), `nonStringExpiryIsA400Problem`; `ExpiryParserTests` (11 malformed forms, never trimmed) |
+| AC-08.2 at or before creation → 400 | `invalidExpiry…` (past; equal; equal with a −06:00 offset); `oneMicrosecondAfterCreationIsAccepted` |
+| B02 µs normalization | `invalid…` case `10:15:30.1234569Z` (equal after truncation → 400); `ExpiryParserTests.subMicrosecondDigitsAreTruncatedNotRounded` |
+| AC-08.3 boundary (fixed clock) | `boundaryCountsOnlyActiveGetsAndKeepsHistoryAfterExpiry`: −1 µs → 302; at expiry → 410; +1 day → 410. `LinkStatusTests` (null, −1 µs, equal, +1 µs). |
+| AC-08.4 / AC-06.3 expired not counted | `boundary…`: total stays 2 and `lastAccessedAt` stays at −1 µs after 410 GET and HEAD; `RedirectServiceTests.linkExpiringAtTheDecisionInstantIsGoneAndNeverRecorded` (GET and HEAD) |
+| B01 same instant for expiry and analytics | `RedirectServiceTests.linkExpiringOneMicrosecondAfterTheDecisionInstant…` (recorded at `23:59:59.999999Z`, day `2026-12-02`); `boundary…` (`lastAccessedAt` = the −1 µs instant) |
+| B10 HEAD | `boundary…` (active HEAD 302 not counted; expired HEAD 410) |
+| AC-08.5 history kept, status | `boundary…`: details and analytics 200, both `EXPIRED`, total 2, daily `[{2026-12-02, 2}]` |
+| AC-08.6 / NFR-12 V1 data | `MigrationRegressionTests.v1DataSurvivesV2UnchangedAndStillRedirects` (below) |
+| B03 constraint → 500, not 400 | `unexpectedConstraintViolationIsASanitized500`; the database CHECK is enforced in `MigrationRegressionTests` |
+| AC-10.2 / AC-10.3 410 problem | `boundary…`: `application/problem+json`, `type` `about:blank`, `status` 410, no `Location`, no URL |
+| Sanitized 400 | `invalidExpiry…`: the body never contains the submitted value or the URL; `ExpiryParserTests.detailsNeverEchoTheInput` |
+| Existing 404 behaviour | `unknownAndMalformedCodesStay404` and the unchanged greenfield tests |
+| AC-11.3 docs | `openApiDocumentsExpiry` (410 on GET and HEAD, `expiresAt` on the request schema, `EXPIRED`); README |
+| B11 / FV-04 | `ResilienceIntegrationTests.realStatementTimeoutTranslatesToQueryTimeoutExceptionAndTimeoutCategory`: `QueryTimeoutException`, SQLSTATE 57014, `category=timeout` |
+
+### V1 → V2 migration evidence (isolated database)
+*Qualification (BR-04): this test drives the real service and repository SQL on the migrated database, not an HTTP server connected to it. The HTTP behaviour on a migrated database is shown by the BR-02 Compose runtime check (below).*
+
+`MigrationRegressionTests` creates a throwaway database per test in the shared container and drops it afterwards. Flyway is applied with an exact target. The test:
+1. Migrates to V1 only, and inserts an unvisited link plus a visited non-ASCII link (µs timestamps, total 5, daily rows `{11-03: 2, 11-04: 3}`).
+2. Migrates to V2: applied versions are `[1, 2]`.
+3. Checks every link and stat row is **identical** before and after (codes, URLs, timestamps, totals, daily counts), and that both migrated links have a **null** `expires_at`.
+4. Redirects the migrated link through the real `RedirectService` and `LinkRepository` on the migrated database: ASCII-safe URI, total 6 with `lastAccessedAt` set, Σ daily = 6.
+5. Confirms the V2 CHECK `ck_short_link_expires_after_created` rejects `expires_at = created_at` and `< created_at`.
+6. Confirms new links insert with and without an expiry.
+
+### Test effectiveness (temporary mutations, reverted and grep-verified)
+| Mutation | Detected by |
+|---|---|
+| Boundary `>=` → `>` (`decisionInstant.isAfter(expiresAt)`) | 4 failures: `LinkStatusTests.exactlyAtExpiryIsExpired`, `ExpiryIntegrationTests.boundary…`, `RedirectServiceTests.linkExpiringAtTheDecisionInstant…` [GET and HEAD] |
+| µs truncation removed from `ExpiryParser` | 2 failures: `ExpiryParserTests.subMicrosecond…` and `invalidExpiry…` case [8] (201 instead of 400, because PostgreSQL rounded the value up) |
+
+### Quality gates
+`./mvnw verify` pass (230); Spotless pass; SpotBugs 0 (no new suppression); secret scan before each push (AI-028, AI-029). The runtime smoke and Compose stack were **not re-run** in Scenario B. FV-02 (smoke hardening) and the outstanding final gates remain open.
+
+### Scenario B — independent assurance follow-up (BR-01 to BR-04)
+ChatGPT reviewed the committed code and evidence: **conditional PASS**, with no major architectural or migration defects. It did not execute the tests. The four findings were addressed with this evidence:
+
+| Finding | Change | Evidence |
+|---|---|---|
+| BR-01 PostgreSQL timestamp range | No code change. The bound in `ExpiryParser` is verified to be the real limit. | `ExpiryIntegrationTests.extremeStorableExpiryRoundTripsThroughPostgres`: `9999-12-31T23:59:59.999999Z`, `+10000-01-01T00:00:00Z` and `+294276-12-31T23:59:59.999999Z` are stored and read back **exactly** through pgJDBC and the API, and stay ACTIVE (302). `unstorableExpiryIsASanitized400`: `+294277-01-01T00:00:00Z` and `+999999999-…` give 400 with no echo and nothing stored. `postgresRejectsTheFirstInstantPastTheParserBound`: PostgreSQL itself accepts `294276-12-31 23:59:59.999999+00` and rejects `294277-01-01` as out of range. No business horizon was added. |
+| BR-02 V2 runtime | `scripts/smoke-expiry.sh` (new; exits non-zero on any mismatch; never deletes data) | Run 10:56:10–10:57:04, exit 0, on the **existing** `pgdata` volume. Before: Flyway `1`, 5 links, 1 daily-stat row. The app log shows `Current version … 1` → `Successfully applied 1 migration … now at version v2`. After: Flyway `1,2`; link and stat checksums unchanged; all pre-existing `expires_at` null. A pre-existing link: ACTIVE, `expiresAt` null, GET 302 and HEAD 302, total 0 → 1. Create without expiry: 201, null, 302. Create with an expiry 5 s ahead in the `-06:00` offset: returned normalized to UTC; 302 GET and HEAD before expiry; after expiry GET 410, HEAD 410 (`application/problem+json`); details and analytics `EXPIRED`, total 1, daily count 1. A missing offset and a past expiry both gave 400. The volume was kept; the container log (32 lines) has 0 destination mentions. |
+| BR-03 decision instant | `RedirectService` takes the instant **immediately after** a successful lookup; it serves expiry, `lastAccessedAt` and the UTC day | `RedirectServiceTests.linkThatExpiresDuringTheLookupIsGoneAndNotCounted` (the clock passes expiry inside the mocked lookup → 410, nothing recorded) and `analyticsUseTheInstantTakenAfterTheLookup` (recorded with the post-lookup instant and its UTC day). **Both failed on the previous order** (2 failures, 10:53) and pass after the fix. |
+| BR-04 migration qualification | Docs | See below |
+
+**Qualification of the migration evidence (BR-04).** `MigrationRegressionTests` exercises the **real `RedirectService` and `LinkRepository` SQL** against a database migrated from V1 to V2. It does **not** run an HTTP server connected to that migrated database. The HTTP behaviour on a migrated database is shown by the BR-02 runtime check, which used the real Compose volume and the containerized app.
+
+**Regression:** `./mvnw verify` 10:57:13–10:58:39: **238 tests**, 0 failures/errors/skipped. The 230 earlier tests are kept unchanged; 8 are new (BR-03 2, BR-01 6). Spotless clean; SpotBugs 0.

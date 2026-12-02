@@ -9,6 +9,7 @@ import dev.shortener.service.RedirectService;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,11 @@ import tools.jackson.databind.JsonNode;
  * AC-07.3), FR-14 (AC-14.1 to AC-14.4), AC-03.4 and the details/analytics endpoints.
  */
 class AnalyticsIntegrationTests extends IntegrationTest {
+
+  /** Bounded waits (B07): each task is also bounded by the HTTP request timeout. */
+  private static final Duration TASK_TIMEOUT = Duration.ofSeconds(60);
+
+  private static final Duration READER_STOP_TIMEOUT = Duration.ofSeconds(30);
 
   @Autowired MeterRegistry meterRegistry;
 
@@ -221,10 +228,18 @@ class AnalyticsIntegrationTests extends IntegrationTest {
               }
             });
 
-    List<Integer> statuses = runConcurrently(100, i -> httpGet("/r/" + code).statusCode());
-    redirecting.set(false);
-    reader.join();
+    List<Integer> statuses;
+    try {
+      statuses = runConcurrently(100, i -> httpGet("/r/" + code).statusCode());
+    } finally {
+      // B07: the reader always stops, even if the redirects fail or time out.
+      redirecting.set(false);
+      if (!reader.join(READER_STOP_TIMEOUT)) {
+        reader.interrupt();
+      }
+    }
 
+    assertThat(reader.isAlive()).as("reader thread terminated").isFalse();
     assertThat(statuses).hasSize(100).containsOnly(302);
     JsonNode analytics = getJson("/api/v1/urls/" + code + "/analytics");
     assertThat(analytics.get("totalRedirects").asLong()).isEqualTo(100);
@@ -261,7 +276,7 @@ class AnalyticsIntegrationTests extends IntegrationTest {
       gate.countDown();
       List<T> results = new ArrayList<>();
       for (Future<T> future : futures) {
-        results.add(future.get());
+        results.add(future.get(TASK_TIMEOUT.toSeconds(), TimeUnit.SECONDS)); // bounded (B07)
       }
       return results;
     }

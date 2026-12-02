@@ -52,7 +52,7 @@ Requirements: `docs/requirements.md`. Review evidence: `docs/architecture-indepe
 
 **Request and response bodies:**
 - Request: `{"originalUrl": "https://example.com/a"}`. Brownfield adds an optional `"expiresAt": "2026-12-31T00:00:00Z"`, which must carry an offset.
-- Details response: `shortCode`, `shortUrl`, `originalUrl`, `createdAt`, `lastAccessedAt`, `totalRedirects`, `status` (`ACTIVE`, and `EXPIRED` from brownfield).
+- Details response: `shortCode`, `shortUrl`, `originalUrl`, `createdAt`, `lastAccessedAt`, `totalRedirects`, `status` (`ACTIVE`, and `EXPIRED` from brownfield). *As built in Scenario B (AI-029): the create and details responses also carry a nullable `expiresAt` (UTC, µs); analytics carries only `status`. `expiresAt` is normalized to UTC and truncated to µs before comparison and storage; values PostgreSQL cannot store are rejected with 400.*
 - Analytics response: `shortCode`, `status`, `totalRedirects`, `daily: [{date, count}]`. Dates are UTC and ascending; only days with recorded redirects appear; there is no range filter.
 - JSON field names are camelCase.
 
@@ -81,7 +81,7 @@ CREATE TABLE link_daily_stat (
 );
 ```
 
-**V2 (brownfield):** `ALTER TABLE short_link ADD COLUMN expires_at TIMESTAMPTZ NULL CHECK (expires_at IS NULL OR expires_at > created_at);`. There is no backfill, and `status` is computed from the `Clock`, never stored. Applied migrations are immutable.
+**V2 (brownfield):** `ALTER TABLE short_link ADD COLUMN expires_at TIMESTAMPTZ NULL CHECK (expires_at IS NULL OR expires_at > created_at);`. *As built (`V2__add_link_expiry.sql`): the same column and rule, with the CHECK named `ck_short_link_expires_after_created`.* There is no backfill, and `status` is computed from the `Clock`, never stored. Applied migrations are immutable.
 
 ## 5. Execution flows
 **Create**
@@ -91,11 +91,11 @@ CREATE TABLE link_daily_stat (
 4. If the code collided, retry. There are 3 attempts in total; after the third collision the request returns `503`.
 5. Return `201`.
 
-**Redirect**
-1. If the code fails the regex, return `404` without any database lookup.
-2. Look up the link (autocommit, no outer transaction). If it is missing, return `404`.
-3. *(Brownfield)* If expired, return `410`.
-4. Take one UTC timestamp from the `Clock`, truncated to microseconds.
+**Redirect** (as built in Scenario B, AI-028/AI-029: the timestamp is taken first, so one decision instant serves both the expiry check and analytics, B01)
+1. Take one UTC decision instant from the `Clock`, truncated to microseconds.
+2. If the code fails the regex, return `404` without any database lookup.
+3. Look up the link (autocommit, no outer transaction). If it is missing, return `404`.
+4. *(Brownfield)* If `LinkStatus.at(expiresAt, decisionInstant)` is `EXPIRED` (`decisionInstant >= expiresAt`), return `410` for GET and HEAD; nothing is counted.
 5. If the method is GET, record analytics (below) and catch any failure. A failure increments the counter and logs a sanitized message.
 6. Return `302`.
 

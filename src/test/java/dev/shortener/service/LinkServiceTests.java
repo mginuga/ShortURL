@@ -41,39 +41,41 @@ class LinkServiceTests {
   void createsLinkWithUtcTimestampTruncatedToMicroseconds() {
     codes.addAll(List.of("Abc1234"));
     Instant expected = Instant.parse("2026-12-02T23:59:59.987654Z");
-    when(repository.insertIfCodeFree("Abc1234", URL, expected)).thenReturn(Optional.of(7L));
+    when(repository.insertIfCodeFree("Abc1234", URL, expected, null)).thenReturn(Optional.of(7L));
 
-    Link link = service.create(URL);
+    Link link = service.create(URL, null);
 
-    assertThat(link).isEqualTo(new Link(7L, "Abc1234", URL, expected));
+    assertThat(link).isEqualTo(new Link(7L, "Abc1234", URL, expected, null));
   }
 
   @Test
   void collisionRetriesWithNextCode() {
     codes.addAll(List.of("Taken01", "Fresh02"));
-    when(repository.insertIfCodeFree(eq("Taken01"), anyString(), any()))
+    when(repository.insertIfCodeFree(eq("Taken01"), anyString(), any(), any()))
         .thenReturn(Optional.empty());
-    when(repository.insertIfCodeFree(eq("Fresh02"), anyString(), any()))
+    when(repository.insertIfCodeFree(eq("Fresh02"), anyString(), any(), any()))
         .thenReturn(Optional.of(9L));
 
-    assertThat(service.create(URL).shortCode()).isEqualTo("Fresh02");
-    verify(repository, times(2)).insertIfCodeFree(anyString(), eq(URL), any());
+    assertThat(service.create(URL, null).shortCode()).isEqualTo("Fresh02");
+    verify(repository, times(2)).insertIfCodeFree(anyString(), eq(URL), any(), any());
   }
 
   @Test
   void exactlyThreeAttemptsThenExhausted() {
     codes.addAll(List.of("Taken01", "Taken02", "Taken03", "NeverUs"));
-    when(repository.insertIfCodeFree(anyString(), anyString(), any())).thenReturn(Optional.empty());
+    when(repository.insertIfCodeFree(anyString(), anyString(), any(), any()))
+        .thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.create(URL)).isInstanceOf(ShortCodeExhaustedException.class);
+    assertThatThrownBy(() -> service.create(URL, null))
+        .isInstanceOf(ShortCodeExhaustedException.class);
     verify(repository, times(LinkService.MAX_ATTEMPTS))
-        .insertIfCodeFree(anyString(), anyString(), any());
+        .insertIfCodeFree(anyString(), anyString(), any(), any());
     assertThat(codes).containsExactly("NeverUs");
   }
 
   @Test
   void invalidUrlNeverReachesTheGeneratorOrDatabase() {
-    assertThatThrownBy(() -> service.create("ftp://example.com/"))
+    assertThatThrownBy(() -> service.create("ftp://example.com/", null))
         .isInstanceOf(InvalidUrlException.class);
     verifyNoInteractions(repository);
   }
@@ -81,10 +83,10 @@ class LinkServiceTests {
   @Test
   void repeatedDestinationIsNotDeduplicated() {
     codes.addAll(List.of("First01", "Secnd02"));
-    when(repository.insertIfCodeFree(anyString(), anyString(), any()))
+    when(repository.insertIfCodeFree(anyString(), anyString(), any(), any()))
         .thenReturn(Optional.of(1L), Optional.of(2L));
 
-    assertThat(service.create(URL).shortCode()).isEqualTo("First01");
-    assertThat(service.create(URL).shortCode()).isEqualTo("Secnd02");
+    assertThat(service.create(URL, null).shortCode()).isEqualTo("First01");
+    assertThat(service.create(URL, null).shortCode()).isEqualTo("Secnd02");
   }
 }

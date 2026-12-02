@@ -2,60 +2,66 @@
 
 > **Where are we now?** A short handoff for the human, ChatGPT and Claude Code. Details live in the linked documents; this file does not repeat them. Updated at meaningful implementation and review checkpoints.
 
-**Last updated:** 2026-12-02 (AI-026)
+**Last updated:** 2026-12-02 (AI-030)
 
 ## Current position
 | Item | Value |
 |---|---|
-| Phase / increment | Phase 3, **MVP 3 implemented** (greenfield completion): awaiting ChatGPT AI-DLC assurance review and human acceptance. Scenario B not started. |
-| Active branch | `feature/greenfield` |
-| Last accepted baseline | `main` @ `2721529`, the merge of PR #1 (MVP 2, reviewed commit `81f4111`). An intermediate checkpoint, not the greenfield release. |
-| MVP 3 commit | The `feat: complete greenfield analytics, API docs and runtime` commit on `feature/greenfield` (SHA in the exit report and the PR) |
-| Pull request | Greenfield completion PR to `main`: opened by the human through the compare link (`gh` not installed) |
-| Release tag | `v0.1-greenfield`: **not created**; it waits for review and human approval |
+| Phase / increment | Greenfield accepted (`v0.1-greenfield`). **Scenario B (brownfield expiry, Flyway V2) implemented**: awaiting ChatGPT AI-DLC review and human acceptance. Scenario C not started. |
+| Accepted baseline | `main` @ `fe7370a9`, the merge of PR #2. Its tree is identical to the reviewed MVP 3 commit `39ab204`. |
+| Release tag | **`v0.1-greenfield` → `fe7370a9c0f13c0e679241e384428753f225eeb0`** (annotated; pushed) |
+| Active branch | `feature/brownfield`, based on `26ea4ea` (the tag plus the closure docs). Commits: refactor `e29f447`, then the feature commit. The greenfield closure docs reach `main` with this PR or with a separate docs PR. |
+| Next branch | `feature/abuse-controls` (Scenario C), only when instructed |
+| Repository visibility | Private (unchanged) |
 
 ## Completed
-- Phases 0–2; MVP 1 (AI-019); operating model (AI-021); MVP 2 (AI-024, accepted, PR #1 merged).
-- **MVP 3:**
-  - analytics recorded atomically (CTE) with failure isolation and a failure metric;
-  - details and analytics endpoints;
-  - concurrency, UTC-boundary, monotonic, lock-timeout, DB-outage and privacy sentinel tests;
-  - OpenAPI (springdoc) and Swagger UI;
-  - Dockerfile and the Compose `app` profile;
-  - `scripts/smoke.sh` (persistence and outage);
-  - AI-DLC assurance rules in `AGENTS.md`.
+- Phases 0–2.
+- MVP 1 (AI-019).
+- Operating model (AI-021).
+- MVP 2 (AI-024, PR #1).
+- MVP 3 (AI-026, PR #2).
+- Greenfield acceptance and tag (AI-027).
+- Scenario B: assessment and refactor (AI-028), V2 and expiry (AI-029), assurance follow-up BR-01 to BR-04 (AI-030). 238 tests green.
 
-  Evidence: `docs/validation-and-summary.md` § MVP 3.
+Evidence: `docs/validation-and-summary.md`.
 
 ## Next actions
-1. ChatGPT AI-DLC assurance review (AV-01 to AV-06) of the MVP 3 commit in GitHub.
-2. The human accepts and merges, and decides on tagging `v0.1-greenfield`.
-3. Then the Scenario B (brownfield, Flyway V2 expiry) prompt on `feature/brownfield`.
+1. Human acceptance of Scenario B, including the BR follow-up (AI-030) and the AI-029 assumptions; ChatGPT may re-check the follow-up commit.
+2. Merge and `v0.2-brownfield` decisions (human).
+3. Scenario C only when separately instructed.
 
-## Outstanding quality gates
+## Outstanding final-validation gates
 | Gate | Status |
 |---|---|
-| `./mvnw verify`, Spotless, SpotBugs, secret scan | Passing at MVP 3 (see the evidence) |
-| JaCoCo ≥ 80% (`service`, `domain`, `validation`) | **Not configured**: final validation |
-| Trivy (images), k6 workload, CI workflow, clean-checkout run | **Not run**: final phase |
+| JaCoCo ≥ 80% (`service`, `domain`, `validation`) | Not configured |
+| Trivy (images), k6 workload, CI workflow, clean-checkout run | Not run |
 | Full-history confidentiality review | Required before any public release |
+| FV-01 repeat the 100-concurrent-redirect test | Open |
+| FV-02 `scripts/smoke.sh` fails (non-zero exit) on a wrong status or count | Open |
+| FV-03 bounded HTTP timeouts and reader-thread cleanup in the concurrency tests | **Closed** (AI-028) |
+| FV-04 verify the real PostgreSQL timeout exception translation | **Closed** (AI-028: `QueryTimeoutException`, 57014) |
+| Compose runtime check on V2 | **Done** (BR-02, `scripts/smoke-expiry.sh`; the local volume migrated from V1 to V2 with data unchanged) |
 
-## Blockers and risks
-- No blockers. `gh` is not installed, so the human opens PRs.
-- `Location` headers up to about 18 KB (HD-01, accepted).
-- Measured outage responses: about 2.1 s with the database stopped (connection refused) and about 5.0 s with it paused (hanging): 5,011–5,049 ms, **marginally above the 5 s local target (AC-10.4)**, which needs a human decision. These are local measurements, not guarantees.
-- Swagger UI and `/v3/api-docs` are public on the app port (FR-11 scope; no authentication by design).
+## Accepted limitations and risks
+- HD-01: `Location` headers up to about 18 KB.
+- HD-03: a paused (hung) database returns 503 in about 5.0 s (5,011–5,049 ms), marginally above the provisional 5 s target. A stopped database returns 503 in about 2.1 s.
+- HD-04: Swagger UI and OpenAPI are unauthenticated (local prototype).
+- HD-05: AC-07.3 is proven by deterministic out-of-order testing.
+- `gh` is not installed, so the human opens and merges PRs.
 
 ## Independent review status
 | Item | Reviewer | Result |
 |---|---|---|
 | MVP 1 `e2b9564` | ChatGPT | No blocking issues |
 | Operating model `482c3e3` | ChatGPT | PASS with minor follow-ups (AI-023) |
-| MVP 2 `81f4111` | ChatGPT | No blocking defects; accepted with HD-01 and HD-02 (AI-025) |
-| MVP 3 | ChatGPT (AV-01 to AV-06) | **Pending** |
+| MVP 2 `81f4111` | ChatGPT | No blocking defects (AI-025) |
+| MVP 3 `39ab204` | ChatGPT AI-DLC (AV-01 to AV-06) | PASS with documented limitations; tests not independently executed; recorded after the merge (AI-027) |
+| Brownfield assessment | ChatGPT | Agreed, subject to the human scope (AI-028) |
+| Scenario B `e29f447`, `2f944eb` | ChatGPT AI-DLC | Conditional PASS; BR-01 to BR-04 addressed (AI-030); tests not independently executed |
 
 ## Human decisions pending
-- MVP 3 acceptance (AI-025, AI-026); merge to `main`; `v0.1-greenfield` tag.
+- AI-027 to AI-030 dispositions; the AI-029 assumptions.
+- Scenario B acceptance, merge and `v0.2-brownfield` tag.
 
 ## References
 Requirements: `docs/requirements.md` · Architecture: `docs/architecture.md` · Evidence: `docs/validation-and-summary.md` · History: `docs/ai-development-log.md` · Agent rules: `AGENTS.md`
