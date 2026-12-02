@@ -2,6 +2,8 @@
 
 > Every figure here comes from the committed evidence: `docs/validation-and-summary.md`, `docs/ai-development-log.md` (AI-001 to AI-034) and the Git history. Where something was not measured, this summary says so.
 
+> Lessons learned and recommendations: [docs/retrospective.md](retrospective.md).
+
 ## 1. Business objective and delivered capabilities
 **Objective.** Deliver a runnable URL shortener prototype that shows engineer-led, AI-assisted development across three situations: building from scratch, changing a live codebase, and turning an ambiguous requirement into testable scope.
 

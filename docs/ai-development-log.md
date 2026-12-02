@@ -601,3 +601,16 @@ Notes:
 | Human decision rationale | Pending |
 | Git commit | `release/readiness`: `4177991` (gates and evaluator fixes), `f0fa317` (CI trigger), then the docs commit |
 | Next action | Human review and merge; Trivy decision; SC-01 to SC-04 if they still apply; then the `v1.0-submission` tag |
+
+### AI-035 — End-to-end retrospective
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02, after the readiness commit `3ab140f` (machine clock) |
+| Phase / task | Release readiness: retrospective |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | Review the operations end to end at a high level; give key takeaways, learnings and recommended changes. The human then approved committing it. |
+| AI contribution | `docs/retrospective.md`, linked from the README and the engineering summary. It draws only on the recorded evidence (AI log, validation summary, Git history). |
+| Validation evidence | Documentation only. It introduces no new measurements. |
+| Human disposition | Commit approved; content acceptance Pending |
+| Human decision rationale | Pending |
+| Git commit | `docs: add end-to-end retrospective` on `release/readiness` |

@@ -110,6 +110,7 @@ Java 25, Spring Boot 4.1.3, Spring JDBC, PostgreSQL 18, Flyway, springdoc-openap
 | Document | Purpose |
 |---|---|
 | [docs/engineering-summary.md](docs/engineering-summary.md) | Executive engineering summary: operating model, scenarios, validation, risks |
+| [docs/retrospective.md](docs/retrospective.md) | Retrospective: what worked, what did not, recommendations |
 | [docs/evaluator-quick-start.md](docs/evaluator-quick-start.md) | 10–15 minute evaluator walkthrough: start, health, Swagger, the three scenarios, tests, shutdown |
 | [docs/project-status.md](docs/project-status.md) | Where the project is now: phase, branch, next actions |
 | [docs/requirements.md](docs/requirements.md) | Approved requirements and decisions (source of truth) |
