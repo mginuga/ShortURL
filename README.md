@@ -2,7 +2,7 @@
 
 A runnable URL shortener prototype: create short links, redirect, count redirects (total and per UTC day) and expire links. It is built as an engineer-led, AI-assisted engineering exercise across greenfield, brownfield and ambiguous-requirement scenarios.
 
-> **Status:** Phase 3, MVP 3 (greenfield completion: analytics, details, API docs, app container), awaiting review. Expiry arrives in the brownfield scenario. See [docs/project-status.md](docs/project-status.md).
+> **Status:** Greenfield accepted and tagged `v0.1-greenfield` (MVP 1–3: create, redirect, analytics, details, API docs, container runtime). Expiry arrives in the brownfield scenario (not started). See [docs/project-status.md](docs/project-status.md).
 
 ## Prerequisites
 - JDK 25
@@ -101,5 +101,6 @@ Java 25, Spring Boot 4.1.3, Spring JDBC, PostgreSQL 18, Flyway, springdoc-openap
 - Single database and single instance. A very hot link serializes its writes on one row.
 - Swagger UI and `/v3/api-docs` are public on the app port.
 - Performance has only been measured locally (k6 is still pending).
+- With a hung (paused) database, a request takes about 5.0 s to return 503, marginally above the 5 s local target (accepted limitation HD-03). A stopped database answers in about 2.1 s.
 
 See `docs/requirements.md` §9a and `docs/architecture.md` §8.

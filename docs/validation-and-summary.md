@@ -256,3 +256,39 @@ Run these against the Compose stack (README Option A). The human records the res
 - a clean-checkout run
 - the full-history confidentiality review
 - brownfield expiry (410, AC-06.3 for 410, AC-11.3)
+
+## Greenfield acceptance (`v0.1-greenfield`)
+| Item | Evidence |
+|---|---|
+| Accepted commit | `39ab204` (MVP 3), merged to `main` by the human via PR #2 as `fe7370a9` at 10:11:17 CST. The merge tree is identical to `39ab204` (`2f2f7aa…`). |
+| Tag | `v0.1-greenfield` (annotated, object `1a0ef36d`) → commit `fe7370a9c0f13c0e679241e384428753f225eeb0`, pushed to `origin` |
+| Independent review | ChatGPT AI-DLC review: **PASS with documented limitations**. AV-01, AV-02 and AV-03 PASS; AV-04 PASS with limitations; AV-05 PASS with qualifications (source and evidence reviewed, **tests not independently executed**). No blocking defects. Recorded after the merge (AI-027). |
+| Human decisions | HD-03: paused-DB 503 at 5,011–5,049 ms accepted as a documented limitation; timeouts unchanged. HD-04: unauthenticated Swagger UI and OpenAPI accepted for the local prototype. HD-05: deterministic AC-07.3 evidence accepted. |
+| Manual acceptance suite M-01 to M-10 | No results recorded in the repository. The human accepted MVP 3 on the exit report and the independent review. |
+
+### PR #2 acceptance checklist (recorded retrospectively)
+`gh` is not installed, so the PR body could not be updated. This is the equivalent record:
+
+| Check | Status | Evidence |
+|---|---|---|
+| Scope limited to approved MVP 3 (no expiry, no V2, no abuse controls) | Done | AI-026 artifacts; V1 is the only migration |
+| `./mvnw verify` green | Done | 187 tests, 0 failures (MVP 3 § Automated suite) |
+| Critical AC tests green | Done | MVP 3 AC → test matrix |
+| Spotless / SpotBugs | Done | Clean / 0 findings |
+| Secret scan (staged and history) | Done | No leaks (10:06, re-run before the commit) |
+| Confidentiality inspection of staged files | Done | AI-026 |
+| Docs and AI log updated | Done | AI-025, AI-026 |
+| Independent review | Done, **after the merge** | AI-027 |
+| Human acceptance | Done | AI-027 (HD-03 to HD-05) |
+| Merge by the human | Done | `fe7370a9` |
+| Tag after acceptance | Done | `v0.1-greenfield` → `fe7370a9` |
+
+### Final-validation follow-ups (added at greenfield closure)
+| ID | Follow-up |
+|---|---|
+| FV-01 | Repeat the 100-concurrent-redirect test, as a repeated run, at final validation. |
+| FV-02 | Harden `scripts/smoke.sh` so an incorrect HTTP status or count gives a non-zero exit. Today it prints values for a human to compare. |
+| FV-03 | Add bounded HTTP request timeouts and reliable reader-thread cleanup (`finally`) to the concurrency tests. |
+| FV-04 | Verify the actual PostgreSQL timeout exception translation: which Spring exception a real `statement_timeout` cancellation produces (and so the logged category), beyond the mocked `QueryTimeoutException`. |
+
+These are in addition to the existing final gates, which stay open: JaCoCo ≥ 80%, Trivy, k6, CI, a clean-checkout run, and the full-history confidentiality review before any public release.
