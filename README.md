@@ -2,12 +2,14 @@
 
 A runnable URL shortener prototype: create short links, redirect, count redirects (total and per UTC day) and expire links. It is built as an engineer-led, AI-assisted engineering exercise across greenfield, brownfield and ambiguous-requirement scenarios.
 
-> **Status:** Greenfield (`v0.1-greenfield`) and brownfield expiry (`v0.2-brownfield`) accepted. **Scenario C (abuse controls)** implemented on `feature/abuse-controls` and awaiting review. See [docs/project-status.md](docs/project-status.md).
+> **Status:** All three scenarios are accepted and merged: greenfield (`v0.1-greenfield`), brownfield expiry (`v0.2-brownfield`) and abuse controls (PR #4). The submission release is `v1.0-submission`. See [docs/project-status.md](docs/project-status.md).
+
+> **Evaluators: start with the [Evaluator Quick Start](docs/evaluator-quick-start.md)** (10–15 minutes, needs only Git and Docker). The [engineering summary](docs/engineering-summary.md) explains how it was built.
 
 ## Prerequisites
-- JDK 25
-- Docker (with Compose v2)
-- Git Bash or another POSIX shell on Windows
+- **Run the app (Option A): only Git and Docker** (with Compose v2). The image builds the app; no local Java or Maven is needed.
+- **Run from source or run the tests: JDK 25** as well. The Maven wrapper downloads Maven, but not a JDK. Tests also need Docker (Testcontainers).
+- Git Bash or another POSIX shell on Windows.
 
 ## Run
 Create a local `.env` first: `cp .env.example .env`, then set a local-only `POSTGRES_PASSWORD`. Compose and the app both read it; it is git-ignored.
@@ -95,7 +97,11 @@ The tests start their own PostgreSQL container, so Docker must be running. They 
 ```bash
 scripts/smoke.sh   # create/redirect/HEAD/details/analytics, app restart, DB container recreate, DB stop/start
 ```
-It creates disposable links and never deletes the volume. It prints measured outage response times.
+It asserts every status and count and exits non-zero on any mismatch. It creates disposable links and never deletes the volume, and prints measured outage response times.
+
+**Performance workload** (Option A running; Docker only): `scripts/perf.sh` runs the k6 redirect workload (NFR-05).
+
+**Coverage:** `./mvnw verify` enforces JaCoCo ≥ 80% line coverage on `service`, `domain` and `validation`; the report is in `target/site/jacoco/index.html`. CI runs the same gates on every push to `main` and every PR (`.github/workflows/ci.yml`).
 
 ## Stack
 Java 25, Spring Boot 4.1.3, Spring JDBC, PostgreSQL 18, Flyway, springdoc-openapi 3.1.1, Maven Wrapper, JUnit 6, Testcontainers 2, Docker Compose. Images are pinned by digest.
