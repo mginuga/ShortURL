@@ -365,3 +365,55 @@ ChatGPT reviewed the committed code and evidence: **conditional PASS**, with no 
 **Qualification of the migration evidence (BR-04).** `MigrationRegressionTests` exercises the **real `RedirectService` and `LinkRepository` SQL** against a database migrated from V1 to V2. It does **not** run an HTTP server connected to that migrated database. The HTTP behaviour on a migrated database is shown by the BR-02 runtime check, which used the real Compose volume and the containerized app.
 
 **Regression:** `./mvnw verify` 10:57:13–10:58:39: **238 tests**, 0 failures/errors/skipped. The 230 earlier tests are kept unchanged; 8 are new (BR-03 2, BR-01 6). Spotless clean; SpotBugs 0.
+
+## Scenario C — Abuse controls (creation rate limiting, destination rules)
+Branch `feature/abuse-controls`, from `176c697c`. Runs on 2026-12-02 (CST machine clock).
+
+### Automated suite
+| Checkpoint | Run | Result |
+|---|---|---|
+| Targeted (new and changed classes) | `./mvnw test -Dtest=…` 11:15:52–11:16:43 | **145 tests**, 0 failures. Passed on the first run. |
+| Mutation (limiter boundary) | 11:16:48–11:17:22 | 7 of 9 selected tests failed as expected (details below); reverted |
+| Full regression, first attempt | `./mvnw verify` 11:17:33–11:18:55 | **306 tests**, 0 failures/errors/skipped; Spotless clean; **SpotBugs 1 finding** (EI_EXPOSE_REP2, see AI-032); build failed |
+| Full regression, final | `./mvnw verify` 11:19:15–11:20:34 | **306 tests**, 0 failures/errors/skipped; Spotless clean; SpotBugs 0; BUILD SUCCESS |
+
+There are 68 new tests: 238 baseline + 68 = 306.
+
+| Class | New tests |
+|---|---|
+| `UrlValidatorTests` | +36 (net +34, because 2 cases moved out) |
+| `CreationRateLimiterTests` | 8 |
+| `ClientKeyTests` | 5 |
+| `RateLimitIntegrationTests` | 8 |
+| `DestinationRulesIntegrationTests` | 13 |
+
+Baseline test changes are listed in `docs/scenarios.md` (Scenario C, execution). No assertion was weakened.
+
+### AC → test matrix (Scenario C)
+| AC | Evidence |
+|---|---|
+| AC-14.C1 exactly N, then 429 + `Retry-After`, no row | `RateLimitIntegrationTests.exactlyTenAttemptsAreAdmittedThenA429WithRetryAfterAndNoRow`: production default 10, `Retry-After: 60`, problem+json, `about:blank`, 10 rows. `CreationRateLimiterTests.admitsExactlyTheLimitThenRefusesWithRetryAfter` (39.5 s → 40) |
+| AC-14.C2 invalid attempts consume quota | `invalidAttemptsConsumeTheQuota`: a bad scheme, an IP literal and malformed JSON, then 7 creates, then 429; 7 rows |
+| AC-14.C3 deterministic reset | `windowResetIsDeterministic` (HTTP: +59 s → 429 with `Retry-After: 1`; +60 s → 201). `windowResetsExactlyAtItsEnd` (−1 ns refused, `Retry-After` never 0) |
+| AC-14.C4 independent keys, normalization, /64 | `CreationRateLimiterTests.keysAreIndependent`; `ClientKeyTests` (mapped IPv4, equivalent IPv6 spellings, /64 grouping, non-literal fails closed) |
+| AC-14.C5 concurrency | `RateLimitIntegrationTests.concurrentAttemptsAdmitExactlyTheQuota` (100 concurrent HTTP → exactly 10 × 201, 90 × 429, 10 rows); `concurrentAttemptsOnOneKeyNeverExceedTheLimit` (200 threads → 10) |
+| AC-14.C6 spoofed headers | `spoofedForwardedHeadersCannotBypassTheLimit`: a different `X-Forwarded-For`, `X-Real-IP` and `Forwarded` on every request; still 10 × 201, then 429 |
+| AC-14.C7 capacity bound, cleanup | `capacityIsStrictUnderConcurrentDistinctKeysAndNewKeysAreRefused` (500 concurrent distinct keys, bound 50 → exactly 50 tracked; 450 capacity rejections); `trackedKeysKeepTheirWindowsWhenCapacityIsExhausted`; `expiredEntriesAreRemovedAndCapacityRecovers` |
+| AC-14.C8 privacy and metric | `noClientAddressInLogsBodiesOrMetricLabels` (captured output, 429 body, all meter IDs); `metricsCarryOnlyTheReasonTag`; the quota and capacity counters asserted |
+| AC-14.C9 other endpoints unaffected | `otherEndpointsAreNotRateLimited`: after the 429, 30 GET redirects (302, all counted), HEAD 302, details 200, analytics 200, health 200, `/v3/api-docs` 200 |
+| AC-14.C10 limiter failure fails closed | `limiterFailureFailsClosedWithoutCreating`: limiter throws → 500, sanitized, 0 rows |
+| AC-05.C1 destination rules | `UrlValidatorTests.rejectsIpLiteralHostsInEveryForm` (20 forms: dotted, shortened, integer, hex, octal, IPv4 and IPv6, public and private), `rejectsLocalhostAndItsSubdomains`, `rejectsTheShortenerHostInAnyCaseAndPort`, `ordinaryHostnamesAreStillAccepted` (including `sub.short.example`, `1password.com`, `0xdead.example`). HTTP: `DestinationRulesIntegrationTests.forbiddenDestinationsAreSanitized400sAndNotStored` (11 cases; no echo; 0 rows), `ordinaryPublicHostnameIsStillAccepted` |
+| AC-05.C2 stored links unchanged | `previouslyStoredIpLiteralLinkKeepsItsRedirectBehaviour`: a pre-existing `http://192.0.2.10/old` row still gets a 302 with an unchanged `Location` and stored value |
+
+### Mutation evidence
+**Boundary mutation:** `current.used >= limit` → `>` in `CreationRateLimiter` allows N+1. It was caught by 7 tests:
+- `RateLimitIntegrationTests.exactlyTenAttempts…` (HTTP);
+- `CreationRateLimiterTests`: `admitsExactlyTheLimit…`, `windowResetsExactlyAtItsEnd`, `keysAreIndependent`, `trackedKeysKeepTheirWindows…`, `concurrentAttemptsOnOneKey…`, `metricsCarryOnlyTheReasonTag`.
+
+The source was restored from a backup copy and the restoration verified (`grep`). The final regression ran on the restored code.
+
+### Not verified or not run
+- **Q10, request-body size:** not tested. Whether a body size limit exists is unverified (residual risk).
+- No runtime smoke against Compose for Scenario C. The behaviour is covered over real HTTP in the Testcontainers suite only.
+- **Memory footprint** of 10,000 keys: not measured, and no claim is made (Q7).
+- FV-01, FV-02, JaCoCo, Trivy, k6, CI, the clean checkout and the full-history review remain open (see `docs/project-status.md`).

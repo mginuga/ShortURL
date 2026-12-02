@@ -5,8 +5,8 @@
 | Scenario | Tag | Status |
 |---|---|---|
 | A: Greenfield (MVP 1–3) | `v0.1-greenfield` → `fe7370a9` | Accepted (AI-027) |
-| B: Brownfield, link expiry (Flyway V2) | `v0.2-brownfield` (not created) | Implemented on `feature/brownfield`; awaiting review and acceptance |
-| C: Abuse controls | `v0.3-abuse-controls` | Not started |
+| B: Brownfield, link expiry (Flyway V2) | `v0.2-brownfield` → `176c697c` | Accepted by the human; merged as PR #3 (AI-031) |
+| C: Abuse controls | `v0.3-abuse-controls` (not created) | Implemented on `feature/abuse-controls`; awaiting ChatGPT review and human acceptance (AI-032) |
 
 ## Scenario B — Brownfield enhancement: link expiry
 
@@ -90,3 +90,74 @@ Details: `docs/validation-and-summary.md` § Scenario B.
 - 400 above the largest storable PostgreSQL timestamp;
 - an empty string is malformed;
 - lower-case `t`/`z` is accepted.
+
+## Scenario C — Ambiguous requirement: abuse controls
+**Original requirement (ambiguous):** "Make the URL shortener safe from abuse."
+
+### Discovery (read-only)
+Claude Code delivered a read-only assessment. ChatGPT then reviewed it independently. It covered:
+- **Ambiguities:** safe for whom (the service, people clicking links, internal networks, data integrity); abuse by whom (anonymous clients only, since there is no authentication); what response (block, throttle or detect); which endpoints; which deployment (one instance, possibly behind a proxy).
+- **Abuse scenarios A1–A10:**
+  - A1 unlimited creation;
+  - A2 redirect and read flooding and count inflation;
+  - A3 code scanning;
+  - A4 self-reference loops;
+  - A5 IP-literal and `localhost` destinations, a browser-side pivot (not SSRF, because the server never fetches);
+  - A6 phishing;
+  - A7 limiter exhaustion;
+  - A8 oversized bodies;
+  - A9 header and Unicode tricks (already covered);
+  - A10 sensitive data in logs.
+- **Alternatives:**
+
+  | Option | Outcome |
+  |---|---|
+  | O1 fixed-window in-memory limiter | Chosen |
+  | O2 token bucket or sliding window | Rejected: more code for little gain |
+  | O3 Bucket4j, Redis or a gateway | Rejected: new dependency or infrastructure; listed as the production path |
+  | O4 host rules | Chosen |
+  | O5 host denylist | Rejected (Q9) |
+  | O6 reputation API | Rejected: network calls, keys, privacy |
+  | O7 CAPTCHA or API keys | Rejected: no authentication in scope |
+  | O8 per-address count deduplication | Rejected: would store IPs, which §7 forbids |
+
+- **Clarification questions:** Q1–Q11, each with a recommended default.
+
+### Human decisions
+The human recorded these decisions in `docs/requirements.md` §15. Where they conflict with the discovery recommendations, the human's decisions win.
+
+**Recommendations the human rejected or changed:**
+- **Q2:** rate-limit **creation only**. The recommendation to also limit redirect, details and analytics was rejected.
+- **Q6:** at capacity, **refuse new keys** (429). This replaces the recommended "create fails closed and access fails open" split, which no longer applies because only creation is limited.
+- **Q10:** the 8 KB body limit is **deferred**. Whether the gap exists was **not verified** in this increment and stays a residual risk.
+
+**Q7:** the "about 1 MB" footprint estimate from discovery is withdrawn. It was never measured.
+
+### Execution (C-T01 to C-T05)
+**Brownfield closure:**
+- Tag `v0.2-brownfield` (annotated) → `176c697c`, whose tree is identical to the reviewed `89311a0`.
+- `feature/abuse-controls` branched from `176c697c`. The closure docs are part of this branch's commit, because the brief forbids a separate commit on `main`.
+
+**Rate limiting:**
+- `CreationRateLimitInterceptor` runs after MVC handler mapping and before the request body is read. So invalid attempts consume the quota, and refused attempts never reach validation or the database.
+- `CreationRateLimiter`:
+  - one lock over a bounded `HashMap` (strict capacity under concurrency);
+  - window start = the key's first attempt;
+  - expired entries removed only when at capacity, and only once one can have expired.
+- The client key is `getRemoteAddr()` parsed by `InetAddress.ofLiteral` (no DNS). IPv4-mapped addresses → IPv4; IPv6 → /64.
+- A limiter or key failure propagates, giving 500 and no create (fails closed).
+
+**Destination rules (`UrlValidator`):**
+- Rejects bracketed hosts and hosts whose last label is numeric (decimal or `0x` hexadecimal), which covers every WHATWG IPv4 form.
+- Rejects `localhost` and `*.localhost`.
+- Rejects the exact `app.base-url` host (case-insensitive, any port).
+- Stored links are never revalidated.
+
+**Changes to baseline tests (documented, no assertion weakened):**
+- `UrlValidatorTests.acceptsValidHttpUrls` no longer lists `https://192.0.2.10/path` or `https://[2001:db8::1]:8080/path`. Both are now explicitly prohibited by Q4 and are asserted as `IP_LITERAL` rejections in `rejectsIpLiteralHostsInEveryForm`.
+- `UrlValidator` now needs `AppProperties`. The constructor calls in `UrlValidatorTests` and `LinkServiceTests` were updated mechanically.
+- `IntegrationTest`, the shared base:
+  - sets `app.abuse.create-limit=100000`, because every functional test shares the peer address 127.0.0.1;
+  - clears the limiter in `@BeforeEach`.
+
+  The limiter stays active in those tests. The production default (10) is verified in `RateLimitIntegrationTests`, which has its own context.

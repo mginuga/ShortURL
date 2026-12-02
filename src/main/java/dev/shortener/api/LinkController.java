@@ -52,7 +52,8 @@ public class LinkController {
               + " 2,048 characters, ASCII or punycode host, no user info, whitespace or control"
               + " characters). Every call creates an independent link, even for a repeated"
               + " destination. shortUrl is built from the configured base URL, never from"
-              + " request headers. Optional expiresAt sets an absolute expiry.")
+              + " request headers. Optional expiresAt sets an absolute expiry. IP-literal, localhost"
+              + " and self-referencing destinations are rejected. Rate-limited per client address.")
   @ApiResponse(
       responseCode = "201",
       description = "Created",
@@ -61,6 +62,15 @@ public class LinkController {
       responseCode = "400",
       description =
           "Invalid URL, invalid expiresAt (malformed, no offset, or not later than creation) or malformed JSON",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "429",
+      description =
+          "Too many creation attempts from this client address (default 10 per 60 s, per instance)",
+      headers = @Header(name = "Retry-After", description = "Seconds until a retry can succeed"),
       content =
           @Content(
               mediaType = "application/problem+json",

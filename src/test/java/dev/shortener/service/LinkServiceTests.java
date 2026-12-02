@@ -11,11 +11,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import dev.shortener.AppProperties;
 import dev.shortener.domain.Link;
 import dev.shortener.domain.ShortCodeExhaustedException;
 import dev.shortener.persistence.LinkRepository;
 import dev.shortener.validation.InvalidUrlException;
 import dev.shortener.validation.UrlValidator;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -35,7 +37,11 @@ class LinkServiceTests {
   // A non-UTC zone: the stored instant must still be UTC and truncated to microseconds.
   private final Clock clock = Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"));
   private final LinkService service =
-      new LinkService(new UrlValidator(), codes::removeFirst, repository, clock);
+      new LinkService(
+          new UrlValidator(new AppProperties(URI.create("https://short.example"))),
+          codes::removeFirst,
+          repository,
+          clock);
 
   @Test
   void createsLinkWithUtcTimestampTruncatedToMicroseconds() {

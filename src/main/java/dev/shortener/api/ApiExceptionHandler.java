@@ -3,6 +3,7 @@ package dev.shortener.api;
 import dev.shortener.domain.LinkExpiredException;
 import dev.shortener.domain.LinkNotFoundException;
 import dev.shortener.domain.ShortCodeExhaustedException;
+import dev.shortener.service.RateLimitExceededException;
 import dev.shortener.validation.InvalidExpiryException;
 import dev.shortener.validation.InvalidUrlException;
 import java.net.URI;
@@ -61,6 +62,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(LinkNotFoundException.class)
   ProblemDetail notFound(LinkNotFoundException ex) {
     return problem(HttpStatus.NOT_FOUND, "Short link not found.");
+  }
+
+  /** Q1: 429 with a positive integer Retry-After. The body never contains the client address. */
+  @ExceptionHandler(RateLimitExceededException.class)
+  ResponseEntity<ProblemDetail> rateLimited(RateLimitExceededException ex) {
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.retryAfterSeconds()))
+        .body(
+            problem(HttpStatus.TOO_MANY_REQUESTS, "Too many link creation requests. Retry later."));
   }
 
   @ExceptionHandler(ShortCodeExhaustedException.class)

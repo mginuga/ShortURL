@@ -2,16 +2,16 @@
 
 > **Where are we now?** A short handoff for the human, ChatGPT and Claude Code. Details live in the linked documents; this file does not repeat them. Updated at meaningful implementation and review checkpoints.
 
-**Last updated:** 2026-12-02 (AI-030)
+**Last updated:** 2026-12-02 (AI-032)
 
 ## Current position
 | Item | Value |
 |---|---|
-| Phase / increment | Greenfield accepted (`v0.1-greenfield`). **Scenario B (brownfield expiry, Flyway V2) implemented**: awaiting ChatGPT AI-DLC review and human acceptance. Scenario C not started. |
-| Accepted baseline | `main` @ `fe7370a9`, the merge of PR #2. Its tree is identical to the reviewed MVP 3 commit `39ab204`. |
-| Release tag | **`v0.1-greenfield` → `fe7370a9c0f13c0e679241e384428753f225eeb0`** (annotated; pushed) |
-| Active branch | `feature/brownfield`, based on `26ea4ea` (the tag plus the closure docs). Commits: refactor `e29f447`, then the feature commit. The greenfield closure docs reach `main` with this PR or with a separate docs PR. |
-| Next branch | `feature/abuse-controls` (Scenario C), only when instructed |
+| Phase / increment | Scenario B accepted (`v0.2-brownfield`). **Scenario C (abuse controls) implemented**: awaiting ChatGPT AI-DLC review and human acceptance. |
+| Accepted baseline | `main` @ `176c697c`, the merge of PR #3. Its tree is identical to the reviewed Scenario B commit `89311a0`. |
+| Release tags | `v0.1-greenfield` → `fe7370a9`; **`v0.2-brownfield` → `176c697c69cc02d18dde39c723a8dec15dbe65a3`** (annotated; pushed, AI-031) |
+| Active branch | `feature/abuse-controls`, from `176c697c`. One commit: the Scenario C feature plus the brownfield closure docs. |
+| Next | Final validation and `v1.0-submission`, only when instructed |
 | Repository visibility | Private (unchanged) |
 
 ## Completed
@@ -21,14 +21,15 @@
 - MVP 2 (AI-024, PR #1).
 - MVP 3 (AI-026, PR #2).
 - Greenfield acceptance and tag (AI-027).
-- Scenario B: assessment and refactor (AI-028), V2 and expiry (AI-029), assurance follow-up BR-01 to BR-04 (AI-030). 238 tests green.
+- Scenario B: assessment and refactor (AI-028), V2 and expiry (AI-029), assurance follow-up BR-01 to BR-04 (AI-030), closure and tag (AI-031).
+- Scenario C: discovery, human decisions Q1–Q11, creation rate limiting and destination host rules (AI-032).
 
 Evidence: `docs/validation-and-summary.md`.
 
 ## Next actions
-1. Human acceptance of Scenario B, including the BR follow-up (AI-030) and the AI-029 assumptions; ChatGPT may re-check the follow-up commit.
-2. Merge and `v0.2-brownfield` decisions (human).
-3. Scenario C only when separately instructed.
+1. ChatGPT AI-DLC review (AV-01 to AV-06) of the Scenario C commit; human acceptance.
+2. Merge and `v0.3-abuse-controls` decisions (human).
+3. Final validation gates below, then `v1.0-submission`, only when instructed.
 
 ## Outstanding final-validation gates
 | Gate | Status |
