@@ -582,3 +582,35 @@ Notes:
 | Human disposition | Commit approved; content acceptance Pending |
 | Human decision rationale | Pending |
 | Git commit | `docs: add runtime-verified evaluator quick start` on `feature/abuse-controls` |
+
+### AI-034 — Final submission readiness
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02 11:40 CST (P0 review) until the readiness commit (machine clock); 25–30 minute timebox |
+| Phase / task | Release readiness: P0 public-repository safety, P1 evaluator experience, P2 Scenario C assurance, P3 final validation, P4 engineering summary |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | The human merged PR #4 and made the repository public. ChatGPT reviewed the public repository. Functional scope frozen. Tasks: <ul><li>P0: full-history confidentiality review, no history rewrite;</li><li>P1: README and status corrections, the quick-start fixes, the `mvnw` executable bit, Docker-only prerequisites, a Quick Start link;</li><li>P2: address SC-01 to SC-04;</li><li>P3: JaCoCo, Trivy, k6, CI, FV-01, FV-02, clean checkout;</li><li>P4: `docs/engineering-summary.md`;</li><li>then a release-readiness branch for human review, and the `v1.0-submission` tag after merge.</li></ul> |
+| Human decisions (actual) | <ul><li>Scenario C approved and merged (PR #4, `46923b2d`).</li><li>Repository made public.</li><li>The evaluator quick start commit was approved (AI-033).</li></ul> No per-entry dispositions were given for AI-028 to AI-033, so they stay Pending. |
+| AI contribution | <ul><li>**P0:** see `docs/validation-and-summary.md` (Final validation). No findings needing remediation; 2 human-judgment items.</li><li>**P1:**<ul><li>README status, Quick Start and summary links, Docker-only versus JDK prerequisites;</li><li>`mvnw` set to `100755`;</li><li>quick start: automatic `shortCode` capture replaces the invalid `E=<shortCode>`; portable GNU/BSD `date`; `sleep 21` in the expiry demo; a Docker-only route to the CI evidence;</li><li>project status updated: merged and public.</li></ul></li><li>**P2:** **SC-01 to SC-04 were not received.** Claude Code asked for them. The human re-sent the brief without them, so they are recorded as not addressed. No findings were invented.</li><li>**P3:**<ul><li>JaCoCo 0.8.14 with a per-package ≥ 80% line rule;</li><li>`.github/workflows/ci.yml` (verify and secret scan);</li><li>`perf/redirect.js` and `scripts/perf.sh` (k6, digest-pinned);</li><li>`scripts/smoke.sh` hardened with assertions and a non-zero exit.</li></ul></li><li>**P4:** `docs/engineering-summary.md`.</li></ul> |
+| Validation evidence | Full table in `docs/validation-and-summary.md` (Final validation): <ul><li>verify: 306/306, JaCoCo met;</li><li>FV-01: 3× green;</li><li>smoke: 22 PASS, plus a negative check;</li><li>Trivy: jar 0, OS 9 HIGH;</li><li>k6: p95 90.36 ms, 99.92%;</li><li>CI run 46935088818 green;</li><li>clean public checkout executed verbatim.</li></ul> |
+| AI-DLC event classification | <ul><li>**Ineffective test selection (corrected):** the first FV-01 `-Dtest` pattern used `+` across classes, so `RateLimitIntegrationTests` was silently not selected. It was detected by inspecting the surefire XML and re-run separately three times.</li><li>**Missing evidence (corrected):** `-q` hid the test counts, so the counts were taken from the surefire XML instead.</li><li>**Process gap:** CI did not trigger on the release-branch push, because the workflow was initially `main` and PR only. Fixed in `f0fa317`, and the run was verified via the public API.</li><li>**Requirement conflict:** the k6 workload (100 links created in advance) conflicts with the creation rate limit (Scenario C). Resolved by seeding with SQL and recorded as a deviation.</li><li>**Environmental:** 40 client-side k6 dial timeouts on the Docker Desktop host path; not investigated.</li><li>**Security finding:** 9 HIGH Alpine CVEs in the runtime base image (fixable). Not remediated; this needs a human decision, because it changes pinned image digests.</li></ul> |
+| Assumptions for the human | <ol><li>The JaCoCo gate uses LINE coverage per package; branch coverage is reported only.</li><li>CI uses major-version action tags, not commit SHAs.</li><li>`APP_BASE_URL` and the password default from `.env.example` are acceptable for evaluators; the quick start now marks the password edit as optional.</li></ol> |
+| Rejected alternatives | <ul><li>Bypassing the rate limit with an app setting for k6: it would need a compose change to the evaluated runtime.</li><li>Running the tests in a Maven container for Docker-only evaluators: Testcontainers inside a container needs socket configuration that was not verified. The public CI was offered instead.</li></ul> |
+| Time (machine clock) | <ul><li>P0 11:40–11:44.</li><li>Release work from 11:44:42.</li><li>verify 11:45:57–11:49:04.</li><li>Trivy 11:46:10–11:49:42.</li><li>FV-01 11:50:00–11:53:36.</li><li>k6 11:53:42–11:55:20.</li><li>Clean checkout 11:56:05–11:57:20.</li><li>Docs until the commit (see Git).</li></ul> Human and ChatGPT time not recorded. |
+| Human disposition | Pending |
+| Human decision rationale | Pending |
+| Git commit | `release/readiness`: `4177991` (gates and evaluator fixes), `f0fa317` (CI trigger), then the docs commit |
+| Next action | Human review and merge; Trivy decision; SC-01 to SC-04 if they still apply; then the `v1.0-submission` tag |
+
+### AI-035 — End-to-end retrospective
+| Field | Value |
+|---|---|
+| Date / time | 2026-12-02, after the readiness commit `3ab140f` (machine clock) |
+| Phase / task | Release readiness: retrospective |
+| AI tool | Claude Code 2.1.334 (Claude Opus 5.5) |
+| Prompt (sanitized summary) | Review the operations end to end at a high level; give key takeaways, learnings and recommended changes. The human then approved committing it. |
+| AI contribution | `docs/retrospective.md`, linked from the README and the engineering summary. It draws only on the recorded evidence (AI log, validation summary, Git history). |
+| Validation evidence | Documentation only. It introduces no new measurements. |
+| Human disposition | Commit approved; content acceptance Pending |
+| Human decision rationale | Pending |
+| Git commit | `docs: add end-to-end retrospective` on `release/readiness` |
