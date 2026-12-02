@@ -38,6 +38,14 @@ management:
       show-details: never
       show-components: never
 
+# FR-11 API docs: enabled deliberately (approved scope). Actuator stays out of the docs.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+  show-actuator: false
+
 app:
   base-url: ${APP_BASE_URL:http://localhost:8080}
 

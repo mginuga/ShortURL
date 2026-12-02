@@ -17,6 +17,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Shared base for real-PostgreSQL integration tests. Every subclass uses the identical
@@ -38,12 +40,14 @@ abstract class IntegrationTest {
   @MockitoSpyBean LinkRepository linkRepository;
 
   @Autowired ScriptedShortCodeGenerator codes;
+  @Autowired MutableClock clock;
   @Autowired JdbcClient jdbc;
   @Autowired Environment environment;
 
   @BeforeEach
   void resetSharedState() {
     codes.clear();
+    clock.set(IntegrationTestBeans.NOW);
     jdbc.sql("DELETE FROM link_daily_stat").update();
     jdbc.sql("DELETE FROM short_link").update();
   }
@@ -66,6 +70,31 @@ abstract class IntegrationTest {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)));
   }
+
+  HttpResponse<String> httpGet(String path) throws Exception {
+    return send(HttpRequest.newBuilder(uri(path)).GET());
+  }
+
+  JsonNode getJson(String path) throws Exception {
+    HttpResponse<String> response = httpGet(path);
+    if (response.statusCode() != 200) {
+      throw new AssertionError(
+          "GET " + path + " -> " + response.statusCode() + " " + response.body());
+    }
+    return JSON.readTree(response.body());
+  }
+
+  /** Creates a link through the API and returns its short code. */
+  String createLink(String originalUrl) throws Exception {
+    HttpResponse<String> response =
+        postJson(JSON.writeValueAsString(java.util.Map.of("originalUrl", originalUrl)));
+    if (response.statusCode() != 201) {
+      throw new AssertionError("create -> " + response.statusCode() + " " + response.body());
+    }
+    return JSON.readTree(response.body()).get("shortCode").asString();
+  }
+
+  static final JsonMapper JSON = JsonMapper.builder().build();
 
   /**
    * Sends a raw HTTP/1.1 request over a socket. Needed for headers that {@link HttpClient} refuses

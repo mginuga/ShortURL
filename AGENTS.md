@@ -121,6 +121,28 @@ For each significant task, add the next sequential `AI-NNN` entry recording:
 
 Also record review findings and their remediation, and the PR number once a PR exists. Leave the human disposition and rationale as `Pending` until the human provides them. Keep elapsed time separate from focused effort. Write "Not recorded" rather than guessing. Never claim a measured productivity gain without evidence.
 
+## Independent assurance (AI-DLC)
+- **Test framework:** JUnit + Testcontainers only. No Python, pytest or a second test framework.
+- **ChatGPT assurance focus:** AV-01 requirements fidelity and AC coverage; AV-02 hallucinations and technical assumptions; AV-03 test effectiveness and challenge scenarios; AV-04 security and unintended behaviour; AV-05 claims checked against actual evidence; AV-06 human accountability.
+- **ChatGPT-authored tests:** once approved, add them to the Java suite with attribution (a comment naming the source and AV item, and an AI-log reference).
+- **Never weaken an assertion or change an approved expectation to make a test pass.** A failing approved expectation is a defect or a decision for the human.
+- **Record material events in the AI log, classified as:**
+  - confirmed AI hallucination or incorrect assumption (API, dependency, configuration, behaviour);
+  - implementation defect;
+  - missing or ineffective assertion;
+  - false-positive validation result;
+  - environmental failure;
+  - ambiguous requirement;
+  - unapproved scope change;
+  - human or independent-AI correction.
+
+  Each record gives the evidence, the corrective action and the re-validation.
+- **Test effectiveness:** where cheap, prove a new critical test can fail (for example a temporary mutation, then reverted) and record it.
+- **Cadence:** targeted tests while implementing; the full regression run and every quality gate at the increment exit and before acceptance. Avoid redundant full runs.
+- **Stuck rule:** after 5 minutes with no measurable progress, or 3 failed remediation attempts on the same issue, summarize the evidence and change approach. Never kill a legitimate long-running test because of this rule.
+- **Time measurement:** where available, record separately implementation, test execution, debugging and rework, environment overhead, human intervention, independent review and total elapsed time. Write "Not recorded" rather than estimating; never claim an unmeasured productivity gain.
+- **Human acceptance:** a focused manual acceptance suite of about 10 critical scenarios (`docs/validation-and-summary.md`). The human owns final acceptance.
+
 ## Git authorization
 - **Authorized without asking:** commits and pushes to the matching feature branch for an **approved** increment, after the quality gates and secret scan pass; creating or updating that scenario's PR.
 - **Never without explicit human approval:** merging into `main`, pushing to `main`, force-push or any history rewrite, tags, releases, remote changes, or changing repository visibility.

@@ -1,4 +1,4 @@
-# Local development database only (MVP 1). The application runs via ./mvnw spring-boot:run.
+# Local runtime. Default: PostgreSQL only (app via ./mvnw spring-boot:run). Profile "app": containerized app too.
 # Credentials come from the git-ignored .env file; see .env.example.
 services:
   postgres:
@@ -17,6 +17,25 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  # Application container (MVP 3). Opt-in, so `docker compose up` stays database-only for
+  # local development with ./mvnw spring-boot:run on the same port.
+  #   docker compose --profile app up -d --build --wait
+  app:
+    profiles: ["app"]
+    build: .
+    image: url-shortener:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-shortener}
+      POSTGRES_USER: ${POSTGRES_USER:-shortener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
 
 volumes:
   pgdata:
